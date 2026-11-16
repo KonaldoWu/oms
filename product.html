@@ -247,7 +247,8 @@
                     <input type="file" id="batchFileInput" accept=".xlsx">
                     <label for="batchFileInput">选择Excel文件</label>
                     <p>支持 .xlsx 格式，<a href="javascript:void(0)" onclick="downloadTemplate()" style="color:var(--primary);">下载导入模板</a></p>
-                    <p class="form-hint">模板按账套类型分为4个sheet：专户（资管计划）/ 信托计划 / 结构化（保交所）/ 碳金融，字段与单个入池一致</p>
+                    <p class="form-hint">模板按账套类型分为4个sheet：专户（资管计划）/ 信托计划 / 结构化（保交所）/ 碳金融，字段与单个入池一致，支持多个Sheet同时填写上传</p>
+                    <p class="form-hint" style="margin-top:4px;">演示：<a href="javascript:void(0)" onclick="mockBatchFile('fail')" style="color:var(--primary);">模拟含错误文件</a> ｜ <a href="javascript:void(0)" onclick="mockBatchFile('pass')" style="color:var(--primary);">模拟全通过文件</a></p>
                 </div>
                 <div id="batchResult" style="display:none;"></div>
                 <div id="batchPreview" style="display:none;"></div>
@@ -1380,23 +1381,59 @@
         var VALID_PRODUCT_TYPES = ['其它类基金', '另类投资基金', 'FOF基金', '理财', '非标准资产支持证券', '信托计划', '碳金融'];
         var VALID_TRANCHE_LEVELS = ['优先', '夹层', '次级'];
 
-        // 模拟解析4个sheet的数据（字段与单个入池一致）
-        function getMockBatchRows() {
+        // 演示数据：含校验失败的文件（覆盖多主体分号/日期逻辑/枚举/重复等错误）
+        function getMockFailRows() {
             return [
-                { sheet: '专户（资管计划）', row: 2, name: '测试产品A', productType: 'FOF基金', accountType: '专户（资管计划）', group: '专户投资组', hengtaiCode: 'XT20260907001', externalCode: '', tradeMarket: '场外市场', currency: '人民币', establishDate: '2026-01-15', manager: 'XX资产管理有限公司' },
-                { sheet: '专户（资管计划）', row: 3, name: '测试产品A2', productType: '混合型', accountType: '专户（资管计划）', group: '专户投资组', hengtaiCode: 'XT20260907002', externalCode: '', tradeMarket: '场外市场', currency: '人民币', establishDate: '2026-02-20', manager: 'YY基金管理有限公司' },
-                { sheet: '信托计划', row: 2, name: '测试产品B', productType: '信托计划', accountType: '信托计划', group: '理财投资组', hengtaiCode: 'XT20260907003', externalCode: '', tradeMarket: '银行间', startDate: '2026-02-01', expireDate: '2027-02-01', faceValue: 100, totalScale: 5000, financier: 'XX融资集团', manager: 'XX信托有限公司', guarantor: 'XX担保股份有限公司' },
-                { sheet: '信托计划', row: 3, name: '', productType: '信托计划', accountType: '信托计划', group: '理财投资组', hengtaiCode: 'XT20260907004', externalCode: '', tradeMarket: '银行间', startDate: '2026-03-01', expireDate: '2028-03-01', faceValue: 100, totalScale: 8000, financier: 'YY控股集团', manager: 'YY信托有限公司', guarantor: 'YY担保有限公司' },
-                { sheet: '结构化（保交所）', row: 2, name: '测试产品C', productType: '非标准资产支持证券', accountType: '结构化（保交所）', group: 'fb账户', hengtaiCode: 'ABS20260907001', externalCode: '1101010905', tradeMarket: '场外市场', startDate: '2026-03-01', actualMaturityDate: '2028-03-01', faceValue: 100, totalScale: 20000, concentration: 12.5, creditRating: 'AA+', originator: 'XX保理有限公司', underlyingAssetType: '京东白条', trancheLevel: '优先', annualYield: 4.85 },
-                { sheet: '结构化（保交所）', row: 3, name: '测试产品C2', productType: '非标准资产支持证券', accountType: '结构化（保交所）', group: 'fb账户', hengtaiCode: 'ABS20260907002', externalCode: '', tradeMarket: '场外市场', startDate: '2026-04-01', actualMaturityDate: '2029-04-01', faceValue: 100, totalScale: 30000, concentration: 8.2, creditRating: 'CCC', originator: 'YY商业保理公司', underlyingAssetType: '应收账款', trancheLevel: '劣后', annualYield: 6.5 },
-                { sheet: '碳金融', row: 2, name: '测试产品D', productType: '碳金融', accountType: '碳金融', group: 'fb账户', hengtaiCode: 'TJ20260907001', externalCode: '', regionalMarket: '全国碳市场', counterparty: 'XX碳排放权交易中心', annualYield: 3.5, expireDate: '2027-06-30' }
+                { sheet: '专户（资管计划）', row: 3, name: '睿远均衡价值专户', productType: 'FOF基金', accountType: '专户（资管计划）', group: '专户投资组', hengtaiCode: 'XT20261116001', externalCode: '', tradeMarket: '场外市场', currency: '人民币', establishDate: '2026-01-15', manager: '睿远基金管理有限公司;上海东方证券资产管理有限公司', managerCode: 'GL001;GL002' },
+                { sheet: '专户（资管计划）', row: 4, name: '博时多策略专户', productType: 'FOF基金', accountType: '专户（资管计划）', group: '专户投资组', hengtaiCode: 'XT20261116002', externalCode: '', tradeMarket: '场外市场', currency: '人民币', establishDate: '2026-02-20', manager: '博时基金管理有限公司;南方基金管理股份有限公司', managerCode: 'GL003;GL004;GL005' },
+                { sheet: '专户（资管计划）', row: 5, name: '富国成长优选专户', productType: 'FOF基金', accountType: '专户（资管计划）', group: '专户投资组', hengtaiCode: 'XT20261116008', externalCode: '', tradeMarket: '场外市场', currency: '人民币', establishDate: '2026-03-01', manager: '富国基金管理有限公司;;中欧基金管理有限公司', managerCode: 'GL009;GL010' },
+                { sheet: '信托计划', row: 3, name: '盐城城投信托贷款集合资金信托计划', productType: '信托计划', accountType: '信托计划', group: '理财投资组', hengtaiCode: 'XT20261116003', externalCode: '', tradeMarket: '银行间', startDate: '2026-02-01', expireDate: '2027-02-01', faceValue: 100, totalScale: 5000, financier: '盐城城投集团有限公司;盐城海瀛控股集团有限公司', financierCode: 'FD001;FD002', manager: '五矿国际信托有限公司', managerCode: 'XTGL001', guarantor: '盐城城投集团有限公司;江苏悦达集团有限公司', guarantorCode: 'DB001;' },
+                { sheet: '信托计划', row: 4, name: '丹阳投资集团流动资金信托计划', productType: '信托计划', accountType: '信托计划', group: '理财投资组', hengtaiCode: 'XT20261116004', externalCode: '', tradeMarket: '银行间', startDate: '2027-01-01', expireDate: '2026-01-01', faceValue: 100, totalScale: 8000, financier: '丹阳投资集团有限公司', financierCode: 'FD003', manager: '五矿国际信托有限公司', managerCode: 'XTGL001', guarantor: 'XX担保股份有限公司;XX担保股份有限公司', guarantorCode: 'DB002;DB003' },
+                { sheet: '结构化（保交所）', row: 3, name: '京东白条应收账款ABS一期', productType: '非标准资产支持证券', accountType: '结构化（保交所）', group: 'fb账户', hengtaiCode: 'ABS20261116001', externalCode: '1101010905', tradeMarket: '机构间私募产品报价与服务系统', startDate: '2026-03-01', actualMaturityDate: '2028-03-01', faceValue: 100, totalScale: 20000, concentration: 12.5, creditRating: 'AA+', originator: 'XX保理有限公司;YY商业保理公司', originatorCode: 'QYR001;QYR002', underlyingAssetType: '京东白条', trancheLevel: '优先', annualYield: 4.85 },
+                { sheet: '结构化（保交所）', row: 4, name: '京东白条应收账款ABS一期', productType: '非标准资产支持证券', accountType: '结构化（保交所）', group: 'fb账户', hengtaiCode: 'ABS20261116002', externalCode: '', tradeMarket: '场外市场', startDate: '2026-04-01', actualMaturityDate: '2029-04-01', faceValue: 100, totalScale: 30000, concentration: 8.2, creditRating: 'AA', originator: 'ZZ商业保理公司', originatorCode: 'QYR003', underlyingAssetType: '应收账款', trancheLevel: '优先级', annualYield: 6.5 },
+                { sheet: '碳金融', row: 3, name: '全国碳市场CEA现货协议', productType: '碳金融', accountType: '碳金融', group: 'fb账户', hengtaiCode: 'TJ20261116001', externalCode: '', regionalMarket: '全国碳市场', counterparty: 'XX碳排放权交易中心;YY绿色能源集团有限公司', counterpartyCode: 'DDS001;', annualYield: 3.5, expireDate: '2027-06-30' },
+                { sheet: '碳金融', row: 4, name: '湖北碳市场HBEA回购协议', productType: '碳金融', accountType: '碳金融', group: 'fb账户', hengtaiCode: 'TJ20261116002', externalCode: '', regionalMarket: '湖北碳市场', counterparty: '甲公司;乙公司;丙公司;丁公司;戊公司;己公司;庚公司;辛公司;壬公司;癸公司;子公司', counterpartyCode: 'DDS002', annualYield: 120, expireDate: '2027-12-31' }
             ];
+        }
+
+        // 演示数据：全部校验通过的文件
+        function getMockPassRows() {
+            return [
+                { sheet: '专户（资管计划）', row: 3, name: '易方达稳健配置专户', productType: 'FOF基金', accountType: '专户（资管计划）', group: '专户投资组', hengtaiCode: 'XT20261116005', externalCode: '', tradeMarket: '场外市场', currency: '人民币', establishDate: '2026-05-10', manager: '易方达基金管理有限公司', managerCode: 'GL006' },
+                { sheet: '专户（资管计划）', row: 4, name: '广发多资产专户', productType: '理财', accountType: '专户（资管计划）', group: '专户投资组', hengtaiCode: 'XT20261116006', externalCode: '', tradeMarket: '沪深交易所', currency: '人民币', establishDate: '2026-05-18', manager: '广发基金管理有限公司;广发证券资产管理（广东）有限公司', managerCode: 'GL007;GL008' },
+                { sheet: '信托计划', row: 3, name: '泰州城投基础设施建设信托计划', productType: '信托计划', accountType: '信托计划', group: '理财投资组', hengtaiCode: 'XT20261116007', externalCode: '', tradeMarket: '银行间', startDate: '2026-06-01', expireDate: '2028-06-01', faceValue: 100, totalScale: 10000, financier: '泰州市城市建设投资集团', financierCode: 'FD004', manager: '中信信托有限责任公司', managerCode: 'XTGL002', guarantor: '泰州市城市建设投资集团;江苏省信用再担保集团', guarantorCode: 'DB004;DB005' },
+                { sheet: '结构化（保交所）', row: 3, name: '美团生意贷ABS二期', productType: '非标准资产支持证券', accountType: '结构化（保交所）', group: 'fb账户', hengtaiCode: 'ABS20261116003', externalCode: '', tradeMarket: '上海证券交易所', startDate: '2026-07-01', actualMaturityDate: '2028-07-01', faceValue: 100, totalScale: 15000, concentration: 9.8, creditRating: 'AAA', originator: '重庆美团三快小额贷款有限公司', originatorCode: 'QYR004', underlyingAssetType: '小贷债权', trancheLevel: '优先', annualYield: 4.2 },
+                { sheet: '碳金融', row: 3, name: '广东碳市场GDEA现货协议', productType: '碳金融', accountType: '碳金融', group: 'fb账户', hengtaiCode: 'TJ20261116003', externalCode: '', regionalMarket: '广东碳市场', counterparty: '广州碳排放权交易中心', counterpartyCode: 'DDS003', annualYield: 4.1, expireDate: '2028-03-31' }
+            ];
+        }
+
+        // 多主体字段校验：分号分隔（中英文均可），名称与代码按分号位置一一对应
+        function validatePartyField(nameVal, codeVal, label, sheetName, row, errors) {
+            if (!nameVal && !codeVal) return;
+            var names = String(nameVal || '').split(/[;；]/).map(function(s) { return s.trim(); });
+            var codes = String(codeVal || '').split(/[;；]/).map(function(s) { return s.trim(); });
+            if (nameVal && names.some(function(s) { return s === ''; })) {
+                errors.push({ sheet: sheetName, row: row, reason: '【' + label + '】存在空值，请检查分号分隔（不能连续或首尾使用分号）' });
+            }
+            if (codeVal && codes.length > names.length) {
+                errors.push({ sheet: sheetName, row: row, reason: '【' + label + '代码】数量多于【' + label + '】数量，请检查分号位置对应关系' });
+            }
+            var seen = {};
+            names.forEach(function(n) {
+                if (!n) return;
+                if (seen[n]) errors.push({ sheet: sheetName, row: row, reason: '【' + label + '】存在重复主体「' + n + '」' });
+                else seen[n] = true;
+            });
+            if (names.length > 10) {
+                errors.push({ sheet: sheetName, row: row, reason: '【' + label + '】主体数量超过上限（最多10个）' });
+            }
         }
 
         // 按sheet（账套类型）校验必填字段与枚举值；任一条件或枚举值不满足即拒绝提交
         function validateBatchRows(rows) {
             var errors = [];
             var codeMap = {};
+            var nameMap = {};
             rows.forEach(function(r) {
                 var sheetName = r.sheet || '未知sheet';
                 if (!r.sheet) errors.push({ sheet: sheetName, row: r.row, reason: 'sheet名为空（无法识别账套类型）' });
@@ -1433,6 +1470,7 @@
                     if (r.productType && ZH_PRODUCT_TYPES.indexOf(r.productType) === -1) {
                         errors.push({ sheet: sheetName, row: r.row, reason: '产品类型枚举值不满足（专户sheet仅允许：其它类基金/另类投资基金/FOF基金/理财）' });
                     }
+                    validatePartyField(r.manager, r.managerCode, '管理人', sheetName, r.row, errors);
                 } else if (at === '信托计划') {
                     if (!r.startDate) errors.push({ sheet: sheetName, row: r.row, reason: '开始日期为空（必填字段缺失）' });
                     if (!r.expireDate) errors.push({ sheet: sheetName, row: r.row, reason: '到期日为空（必填字段缺失）' });
@@ -1441,6 +1479,9 @@
                     if (!r.financier) errors.push({ sheet: sheetName, row: r.row, reason: '融资人为空（必填字段缺失）' });
                     if (!r.manager) errors.push({ sheet: sheetName, row: r.row, reason: '管理人为空（必填字段缺失）' });
                     if (!r.guarantor) errors.push({ sheet: sheetName, row: r.row, reason: '担保人为空（必填字段缺失）' });
+                    validatePartyField(r.financier, r.financierCode, '融资人', sheetName, r.row, errors);
+                    validatePartyField(r.manager, r.managerCode, '管理人', sheetName, r.row, errors);
+                    validatePartyField(r.guarantor, r.guarantorCode, '担保人', sheetName, r.row, errors);
                 } else if (at === '结构化（保交所）') {
                     if (!r.startDate) errors.push({ sheet: sheetName, row: r.row, reason: '开始日期为空（必填字段缺失）' });
                     if (!r.actualMaturityDate) errors.push({ sheet: sheetName, row: r.row, reason: '实际到期日为空（必填字段缺失）' });
@@ -1452,59 +1493,116 @@
                     if (!r.trancheLevel) errors.push({ sheet: sheetName, row: r.row, reason: '产品层级为空（必填字段缺失）' });
                     else if (VALID_TRANCHE_LEVELS.indexOf(r.trancheLevel) === -1) errors.push({ sheet: sheetName, row: r.row, reason: '产品层级枚举值不满足（' + r.trancheLevel + '不在优先/夹层/次级范围内）' });
                     if (!r.annualYield) errors.push({ sheet: sheetName, row: r.row, reason: '年化收益率为空（必填字段缺失）' });
+                    validatePartyField(r.originator, r.originatorCode, '原始权益人', sheetName, r.row, errors);
                 } else if (at === '碳金融') {
                     if (!r.regionalMarket) errors.push({ sheet: sheetName, row: r.row, reason: '区域市场为空（必填字段缺失）' });
                     if (!r.counterparty) errors.push({ sheet: sheetName, row: r.row, reason: '交易对手方为空（必填字段缺失）' });
                     if (!r.annualYield) errors.push({ sheet: sheetName, row: r.row, reason: '年化收益率为空（必填字段缺失）' });
                     if (!r.expireDate) errors.push({ sheet: sheetName, row: r.row, reason: '预期到期日为空（必填字段缺失）' });
+                    validatePartyField(r.counterparty, r.counterpartyCode, '交易对手方', sheetName, r.row, errors);
+                }
+                // 通用业务校验：日期逻辑 / 收益率范围 / 文件内产品名称重复
+                if (r.startDate && (r.expireDate || r.actualMaturityDate)) {
+                    var endDate = r.expireDate || r.actualMaturityDate;
+                    if (endDate <= r.startDate) errors.push({ sheet: sheetName, row: r.row, reason: '【到期日】应晚于【开始日期】' });
+                }
+                if (r.annualYield != null && (r.annualYield <= 0 || r.annualYield > 100)) {
+                    errors.push({ sheet: sheetName, row: r.row, reason: '【年化收益率】应在 0-100 之间' });
+                }
+                if (r.name) {
+                    if (nameMap[r.name]) errors.push({ sheet: sheetName, row: r.row, reason: '产品名称与【' + nameMap[r.name].sheet + '】第' + nameMap[r.name].row + '行重复' });
+                    else nameMap[r.name] = { sheet: sheetName, row: r.row };
                 }
             });
             return errors;
         }
 
-        document.getElementById('batchFileInput').addEventListener('change', function(e) {
-            var file = e.target.files[0];
-            if (!file) return;
+        var BATCH_ERRORS = [];
+
+        // 演示入口：模拟选择含错误/全通过的模板文件
+        function mockBatchFile(kind) {
+            var rows = kind === 'pass' ? getMockPassRows() : getMockFailRows();
+            BATCH_IMPORT_DATA = rows;
+            var fileLabel = kind === 'pass' ? 'oms产品批量入池模板_示例（全通过）.xlsx' : 'oms产品批量入池模板_示例（含错误）.xlsx';
+            BATCH_ERRORS = validateBatchRows(rows);
+            renderBatchResult(rows, BATCH_ERRORS, fileLabel);
+        }
+
+        // 渲染校验结果：统计条（按Sheet分布+通过/失败行数）+ 失败明细（同行错误合并）/ 通过预览
+        function renderBatchResult(rows, errors, fileLabel) {
             var resultEl = document.getElementById('batchResult');
             var previewEl = document.getElementById('batchPreview');
-            var fileName = file.name.toLowerCase();
-            if (!fileName.endsWith('.xlsx')) {
-                resultEl.style.display = 'block';
-                resultEl.innerHTML = '<div style="color:var(--danger);padding:10px;background:#FEF2F2;border-radius:var(--radius);">❌ 校验失败，共1个错误</div>' +
-                    '<div style="margin-top:8px;"><table class="data-table"><thead><tr><th>行号</th><th>错误原因</th></tr></thead><tbody>' +
-                    '<tr><td>文件</td><td>文件格式不正确，请上传 .xlsx 格式文件</td></tr>' +
-                    '</tbody></table></div>';
-                previewEl.style.display = 'none';
-                document.getElementById('btnConfirmBatch').disabled = true;
-                BATCH_IMPORT_DATA = [];
-                return;
-            }
-            var rows = getMockBatchRows();
-            BATCH_IMPORT_DATA = rows;
-            var errors = validateBatchRows(rows);
+            var sheetCount = {};
+            rows.forEach(function(r) { sheetCount[r.sheet] = (sheetCount[r.sheet] || 0) + 1; });
+            var sheetText = ['专户（资管计划）', '信托计划', '结构化（保交所）', '碳金融'].filter(function(k) { return sheetCount[k]; }).map(function(k) { return k.replace(/（.*）/, '') + ' ' + sheetCount[k]; }).join(' / ');
+            var failMap = {};
+            errors.forEach(function(e) { failMap[e.sheet + '#' + e.row] = true; });
+            var failCount = Object.keys(failMap).length;
+            var passCount = rows.length - failCount;
             if (errors.length > 0) {
-                // PRD：任一条件或枚举值不满足，展示对应错误信息，拒绝提交；错误表格首列为sheet名
-                resultEl.style.display = 'block';
-                resultEl.innerHTML = '<div style="color:var(--danger);padding:10px;background:#FEF2F2;border-radius:var(--radius);">❌ 校验失败，共' + errors.length + '个错误，已拒绝提交</div>' +
-                    '<div style="margin-top:8px;"><table class="data-table"><thead><tr><th>sheet名</th><th>行号</th><th>错误原因</th></tr></thead><tbody>';
-                errors.forEach(function(er) {
-                    resultEl.innerHTML += '<tr><td>' + (er.sheet || '-') + '</td><td>第' + er.row + '行</td><td>' + er.reason + '</td></tr>';
+                var merged = {}, order = [];
+                errors.forEach(function(e) {
+                    var k = e.sheet + '#' + e.row;
+                    if (!merged[k]) { merged[k] = { sheet: e.sheet, row: e.row, reasons: [] }; order.push(k); }
+                    merged[k].reasons.push(e.reason);
                 });
-                resultEl.innerHTML += '</tbody></table></div>';
+                var html = '<div style="color:var(--danger);padding:10px;background:#FEF2F2;border-radius:var(--radius);font-size:var(--font-size-sm);">❌ 校验失败：共解析 <b>' + rows.length + '</b> 行（' + sheetText + '），通过 <b>' + passCount + '</b> 行，失败 <b>' + failCount + '</b> 行，已拒绝提交 <span style="color:#94A3B8;font-weight:400;">（文件：' + fileLabel + '）</span></div>';
+                html += '<div style="margin-top:8px;"><table class="data-table"><thead><tr><th style="width:130px;">Sheet名</th><th style="width:70px;">行号</th><th>错误原因</th></tr></thead><tbody>';
+                order.forEach(function(k) {
+                    var m = merged[k];
+                    html += '<tr><td>' + m.sheet + '</td><td>第' + m.row + '行</td><td style="color:var(--danger);">' + m.reasons.join('；') + '</td></tr>';
+                });
+                html += '</tbody></table></div>';
+                html += '<div style="margin-top:8px;"><button class="btn btn-ghost btn-sm" onclick="exportBatchErrors()">📄 导出校验结果</button></div>';
+                resultEl.innerHTML = html;
+                resultEl.style.display = 'block';
                 previewEl.style.display = 'none';
                 document.getElementById('btnConfirmBatch').disabled = true;
                 return;
             }
             resultEl.style.display = 'block';
-            resultEl.innerHTML = '<div style="color:var(--success);padding:10px;background:#F0FDF4;border-radius:var(--radius);">✅ 校验通过，共' + rows.length + '条数据</div>';
+            resultEl.innerHTML = '<div style="color:var(--success);padding:10px;background:#F0FDF4;border-radius:var(--radius);font-size:var(--font-size-sm);">✅ 校验通过：共解析 <b>' + rows.length + '</b> 行（' + sheetText + '），全部通过，可确认入池 <span style="color:#94A3B8;font-weight:400;">（文件：' + fileLabel + '）</span></div>';
             previewEl.style.display = 'block';
-            previewEl.innerHTML = '<div style="font-size:var(--font-size-sm);font-weight:600;margin-bottom:8px;">数据预览（全部' + rows.length + '条）</div>' +
-                '<table class="data-table"><thead><tr><th>sheet名</th><th>行号</th><th>产品名称</th><th>产品类型</th><th>账套类型</th><th>投资组</th><th>内部编码</th><th>外部编码</th></tr></thead><tbody>';
+            var ph = '<div style="font-size:var(--font-size-sm);font-weight:600;margin-bottom:8px;">数据预览（全部' + rows.length + '条）</div>' +
+                '<table class="data-table"><thead><tr><th>Sheet名</th><th>行号</th><th>产品名称</th><th>产品类型</th><th>投资组</th><th>内部编码</th><th>主体信息</th></tr></thead><tbody>';
             rows.forEach(function(r) {
-                previewEl.innerHTML += '<tr><td>' + (r.sheet || '-') + '</td><td>第' + r.row + '行</td><td>' + (r.name || '-') + '</td><td>' + (r.productType || '-') + '</td><td>' + (r.accountType || '-') + '</td><td>' + (r.group || '-') + '</td><td class="text-mono">' + (r.hengtaiCode || '-') + '</td><td class="text-mono">' + (r.externalCode || '-') + '</td></tr>';
+                var party = r.manager || r.financier || r.originator || r.counterparty || '-';
+                ph += '<tr><td>' + r.sheet + '</td><td>第' + r.row + '行</td><td>' + r.name + '</td><td>' + r.productType + '</td><td>' + r.group + '</td><td class="text-mono">' + r.hengtaiCode + '</td><td>' + party + '</td></tr>';
             });
-            previewEl.innerHTML += '</tbody></table>';
+            ph += '</tbody></table>';
+            previewEl.innerHTML = ph;
             document.getElementById('btnConfirmBatch').disabled = false;
+        }
+
+        // 导出校验结果 CSV（失败行清单）
+        function exportBatchErrors() {
+            if (!BATCH_ERRORS.length) return;
+            var csv = '﻿Sheet名,行号,错误原因\r\n';
+            BATCH_ERRORS.forEach(function(e) {
+                csv += e.sheet + ',第' + e.row + '行,"' + e.reason.replace(/"/g, '""') + '"\r\n';
+            });
+            var blob = new Blob([csv], { type: 'text/csv' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = '批量入池校验结果.csv';
+            a.click();
+        }
+
+        document.getElementById('batchFileInput').addEventListener('change', function(e) {
+            var file = e.target.files[0];
+            if (!file) return;
+            var fileName = file.name.toLowerCase();
+            if (!fileName.endsWith('.xlsx')) {
+                var resultEl = document.getElementById('batchResult');
+                resultEl.style.display = 'block';
+                resultEl.innerHTML = '<div style="color:var(--danger);padding:10px;background:#FEF2F2;border-radius:var(--radius);font-size:var(--font-size-sm);">❌ 校验失败：仅支持 .xlsx 格式文件，大小不超过 10MB</div>';
+                document.getElementById('batchPreview').style.display = 'none';
+                document.getElementById('btnConfirmBatch').disabled = true;
+                BATCH_IMPORT_DATA = [];
+                return;
+            }
+            // 演示模式：任意 .xlsx 文件均按内置含错误样例解析
+            mockBatchFile('fail');
         });
 
         function confirmBatchImport() {

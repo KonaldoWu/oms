@@ -51,7 +51,7 @@
                 <!-- Tab1：待还款池 -->
                 <div class="card" id="panelPool">
                     <div class="card-body">
-                        <div class="flow-tip">待还池只显示「待还款（未提交）」记录，即尚未发起还款的资金：交易/兑付流程完结自动入池 → 勾选发起还款后记录离开本池，转「还款流程」Tab 跟踪（还款中）→ ERP<b>驳回</b>：回到本池可再次发起；ERP<b>审批通过（流程终止）</b>：核销为「已还款」，对应资金退回公司资金池（仅从批次明细追溯）。一笔钱同一时刻只出现在一个池。<br>「兑息兑付」记录按审批中心确认的<b>【实际到账金额】</b>入池：以勾选持仓批次为基数计算应得，差额（实际到账-应得合计）全额并入利息入账。</div>
+                        <div class="flow-tip">待还池只显示「待还款（未提交）」记录，即尚未发起还款的资金：交易/兑付流程完结自动入池 → 勾选发起还款后记录离开本池，转「还款流程」Tab 跟踪（还款中）→ ERP<b>驳回</b>：批次及记录保留，原ERP流程回到草稿，可在「还款流程」修改并重提；ERP<b>审批通过（流程终止）</b>：核销为「已还款」，对应资金退回公司资金池（仅从批次明细追溯）。一笔钱同一时刻只出现在一个池。<br>「兑息兑付」记录按审批中心确认的<b>【实际到账金额】</b>入池：以勾选持仓批次为基数计算应得，差额（实际到账-应得合计）全额并入利息入账。</div>
                         <div class="search-bar">
                             <select class="search-input" id="filterSource" style="flex:none;width:130px;">
                                 <option value="">全部来源</option>
@@ -126,7 +126,7 @@
     <div class="modal" id="repayConfirmModal">
         <div class="modal-content" style="max-width:820px;">
             <div class="modal-header">
-                <span class="modal-title">发起还款（合并调用ERP资金划拨-还款流程）</span>
+                <span class="modal-title" id="repayConfirmTitle">发起还款（合并调用ERP资金划拨-还款流程）</span>
                 <span class="modal-close" onclick="closeRepayConfirm()">×</span>
             </div>
             <div class="modal-body">
@@ -194,7 +194,7 @@
             </div>
             <div class="modal-footer">
                 <button class="btn btn-ghost" onclick="closeRepayConfirm()">取消</button>
-                <button class="btn btn-primary" onclick="confirmRepay()">确认发起（调用ERP流程触发接口）</button>
+                <button class="btn btn-primary" id="repaySubmitBtn" onclick="confirmRepay()">确认发起（调用ERP流程触发接口）</button>
             </div>
         </div>
     </div>
@@ -218,6 +218,7 @@
         initLayout('repay.html', '投资管理 / 还款管理');
 
         var _selected = {};
+        var _resubmitBatchId = '';
 
         function fmtMoney(n) {
             if (n === null || n === undefined || n === '' || isNaN(Number(n))) return '-';
@@ -305,6 +306,9 @@
         function openRepayConfirm() {
             var sel = getSelectedItems();
             if (sel.length === 0) return;
+            _resubmitBatchId = '';
+            document.getElementById('repayConfirmTitle').textContent = '发起还款（合并调用ERP资金划拨-还款流程）';
+            document.getElementById('repaySubmitBtn').textContent = '确认发起（调用ERP流程触发接口）';
             var total = sel.reduce(function(a, b) { return a + b.amount; }, 0);
             document.getElementById('repayConfirmList').innerHTML = sel.map(function(i) {
                 return '<div class="batch-detail-row"><span style="font-family:var(--font-mono);">' + i.sourceId + '</span><span>' + i.sourceType + '</span><span>' + i.productName + '</span><span style="font-family:var(--font-mono);">' + i.loanNo + '</span><span style="text-align:right;font-family:var(--font-mono);">' + fmtMoney(i.amount) + '</span></div>';
@@ -329,10 +333,50 @@
             document.getElementById('erpInterest').value = '0.00';
             document.getElementById('repayConfirmModal').style.display = 'flex';
         }
+
+        function openResubmit(batchId) {
+            var b = REPAY_BATCHES.find(function(x) { return x.id === batchId; });
+            if (!b || b.status !== '已驳回') return;
+            var items = REPAY_ITEMS.filter(function(i) { return i.batchId === batchId; });
+            if (items.length === 0) { alert('未找到原批次记录，无法修改并重提。'); return; }
+            var f = b.erpForm;
+            _resubmitBatchId = batchId;
+            document.getElementById('repayConfirmTitle').textContent = '修改并重提（原ERP草稿：' + b.erpFlowId + '）';
+            document.getElementById('repaySubmitBtn').textContent = '确认重提（提交原ERP草稿）';
+            document.getElementById('repayConfirmList').innerHTML = items.map(function(i) {
+                return '<div class="batch-detail-row"><span style="font-family:var(--font-mono);">' + i.sourceId + '</span><span>' + i.sourceType + '</span><span>' + i.productName + '</span><span style="font-family:var(--font-mono);">' + i.loanNo + '</span><span style="text-align:right;font-family:var(--font-mono);">' + fmtMoney(i.amount) + '</span></div>';
+            }).join('');
+            document.getElementById('repayApplicant').textContent = b.applicant + '（ERP工号映射）';
+            document.getElementById('repayConfirmTotal').textContent = '合计：' + fmtMoney(b.totalAmount) + ' 元';
+            var loanList = [];
+            REPAY_ITEMS.forEach(function(i) { if (i.loanNo && loanList.indexOf(i.loanNo) < 0) loanList.push(i.loanNo); });
+            if (f.loanNo && loanList.indexOf(f.loanNo) < 0) loanList.push(f.loanNo);
+            document.getElementById('erpLoanNo').innerHTML = '<option value="">请选择用款单号（ERP 清单）</option>' + loanList.map(function(n) { return '<option value="' + n + '">' + n + '</option>'; }).join('');
+            document.getElementById('erpOffsite').value = f.offsite;
+            document.getElementById('erpPaper').value = f.paper;
+            document.getElementById('erpHistory').value = f.history;
+            document.getElementById('erpBizType').value = f.bizType;
+            document.getElementById('erpProductType').value = f.productType;
+            document.getElementById('erpProject').value = f.project;
+            document.getElementById('erpPurpose').value = f.purpose;
+            document.getElementById('erpRemark').value = f.remark;
+            document.getElementById('erpLoanNo').value = f.loanNo;
+            document.getElementById('erpFromDeposit').value = f.fromDeposit;
+            document.getElementById('erpRepayDate').value = f.repayDate;
+            document.getElementById('erpRepayTime').value = f.repayTime;
+            document.getElementById('erpPrincipal').value = f.principal;
+            document.getElementById('erpInterest').value = f.interest;
+            document.getElementById('erpPayAccount').value = f.payAccount;
+            document.getElementById('erpReceiveAccount').value = f.receiveAccount;
+            document.getElementById('erpAttachments').value = '';
+            document.getElementById('repayConfirmModal').style.display = 'flex';
+        }
+
         function closeRepayConfirm() { document.getElementById('repayConfirmModal').style.display = 'none'; }
 
         function confirmRepay() {
-            var sel = getSelectedItems();
+            var resubmitBatch = _resubmitBatchId ? REPAY_BATCHES.find(function(x) { return x.id === _resubmitBatchId && x.status === '已驳回'; }) : null;
+            var sel = resubmitBatch ? REPAY_ITEMS.filter(function(i) { return i.batchId === resubmitBatch.id; }) : getSelectedItems();
             if (sel.length === 0) return;
             // 读取并校验ERP流程表单
             var erpForm = {
@@ -352,7 +396,7 @@
                 interest: document.getElementById('erpInterest').value,
                 payAccount: document.getElementById('erpPayAccount').value,
                 receiveAccount: document.getElementById('erpReceiveAccount').value,
-                attachmentCount: document.getElementById('erpAttachments').files.length
+                attachmentCount: document.getElementById('erpAttachments').files.length || (resubmitBatch ? resubmitBatch.erpForm.attachmentCount : 0)
             };
             if (!erpForm.purpose) { alert('请填写「资金用途」'); return; }
             if (!erpForm.loanNo) { alert('请选择「还款信息-用款单号」'); return; }
@@ -361,6 +405,23 @@
             var total = sel.reduce(function(a, b) { return a + b.amount; }, 0);
             var now = new Date();
             var nowStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + ' ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            if (resubmitBatch) {
+                resubmitBatch.erpForm = erpForm;
+                resubmitBatch.status = '还款中';
+                resubmitBatch.erpNodes = [
+                    { name: '提交申请', user: resubmitBatch.applicant, status: '已通过', time: nowStr },
+                    { name: '资金管理员审批', user: '王芳', status: '审批中', time: '' },
+                    { name: '财务负责人审批', user: '—', status: '待处理', time: '' },
+                    { name: '出纳执行划款', user: '—', status: '待处理', time: '' }
+                ];
+                sel.forEach(function(i) { i.status = '还款中'; });
+                _resubmitBatchId = '';
+                closeRepayConfirm();
+                renderItems();
+                renderBatches();
+                alert('原批次 ' + resubmitBatch.id + ' 已修改并重提！\nERP流程号 ' + resubmitBatch.erpFlowId + ' 保持不变，原ERP草稿已重新提交，审批节点已重置。');
+                return;
+            }
             var batchId = 'RPB' + nowStr.slice(0, 10).replace(/-/g, '') + String(Math.floor(Math.random() * 900) + 100);
             REPAY_BATCHES.push({
                 id: batchId,
@@ -407,6 +468,9 @@
                         ops += '<a class="link-btn" onclick="mockErpResult(\'' + b.id + '\', true)">模拟ERP完成</a>';
                         ops += '<a class="link-btn" style="color:var(--danger);" onclick="mockErpResult(\'' + b.id + '\', false)">模拟ERP驳回</a>';
                     }
+                    if (b.status === '已驳回') {
+                        ops += '<a class="link-btn" onclick="openResubmit(\'' + b.id + '\')">修改并重提</a>';
+                    }
                     var badge = b.status === '已还款' ? 'badge-success' : (b.status === '还款中' ? 'badge-info' : 'badge-danger');
                     var es = erpStatusOf(b);
                     return '<tr>' +
@@ -432,9 +496,11 @@
             var items = REPAY_ITEMS.filter(function(i) { return i.batchId === id; });
             var html =
                 '<div class="flow-tip">批次号：<b>' + b.id + '</b> ｜ ERP流程号：' + b.erpFlowId + ' ｜ 状态：' + b.status + ' ｜ 发起人：' + b.applicant + ' ｜ 发起时间：' + b.createTime + ' ｜ 合并 <b>' + (items.length || b.itemCount) + '</b> 笔</div>';
+            if (b.status === '已驳回') {
+                html += '<div class="flow-tip">ERP已驳回，原流程已回到草稿；原批次、ERP流程号、表单及批次内记录均保留，记录未回到待还款池。可通过【修改并重提】更新原表单后重新提交。</div>';
+            }
             if (items.length === 0) {
-                // 批次内记录已退回待还款资金池（驳回后回到未提交状态）
-                html += '<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:var(--font-size-sm);background:var(--bg);border-radius:6px;">该批次已被ERP驳回，批次内 ' + b.itemCount + ' 笔记录（合计 ' + fmtMoney(b.totalAmount) + ' 元）已回到未提交状态，退回待还款资金池，可再次勾选发起。</div>';
+                html += '<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:var(--font-size-sm);background:var(--bg);border-radius:6px;">该批次暂无可展示的关联记录明细。</div>';
             } else {
                 html += '<div class="batch-detail-row head"><span>来源单号</span><span>来源类型</span><span>产品名称</span><span>用款单号</span><span style="text-align:right;">应还金额（元）</span></div>' +
                 items.map(function(i) {
@@ -471,7 +537,7 @@
         }
         function closeBatchDetail() { document.getElementById('batchDetailModal').style.display = 'none'; }
 
-        // 模拟ERP状态回传（演示用）：流程终止→核销已还款出池、资金退回公司资金池；驳回→记录回到未提交（待还款）退回资金池可再次发起，批次留痕为已驳回
+        // 模拟ERP状态回传（演示用）：流程终止→核销已还款出池、资金退回公司资金池；驳回→原批次、流程号、表单及记录保留，原ERP流程回到草稿，可修改并重提
         function mockErpResult(batchId, success) {
             var b = REPAY_BATCHES.find(function(x) { return x.id === batchId; });
             if (!b || b.status !== '还款中') return;
@@ -489,8 +555,8 @@
                     var cur = b.erpNodes.find(function(n) { return n.status === '审批中'; });
                     if (cur) { cur.status = '已驳回'; cur.time = nowStr; }
                 }
-                items.forEach(function(i) { i.status = '待还款'; i.batchId = ''; });
-                alert('ERP回传：流程③已驳回。\n批次 ' + batchId + ' 留痕为「已驳回」；批次内 ' + items.length + ' 笔记录回到未提交状态（待还款），已退回待还款资金池，可再次勾选发起。');
+                items.forEach(function(i) { i.status = '已驳回'; });
+                alert('ERP回传：流程③已驳回。\n原批次 ' + batchId + '、ERP流程号、表单及批次内 ' + items.length + ' 笔记录均已保留，记录未回到待还款池；原ERP流程已回到草稿，可通过【修改并重提】重新提交。');
             }
             renderItems();
             renderBatches();

@@ -257,15 +257,25 @@
                     </div>
                 </div>
 
-                <!-- ============ 板块3：补充字段（iBor交易字段之外的OMS补充信息） ============ -->
+                <!-- ============ 板块3：ERP申购字段 ============ -->
+                <div class="trade-section" id="subscribeErpBlock">
+                    <div class="trade-section-title trade-collapsible" onclick="var d=document.getElementById('subscribeErpSection');d.style.display=d.style.display==='none'?'block':'none';">
+                        ERP申购表单 <span class="trade-section-sub">申购时填写用款及创新金融两组ERP字段（点击展开/收起）</span>
+                    </div>
+                    <div id="subscribeErpSection" style="display:block;padding-top:10px;">
+                        <div id="subscribeErpContent"></div>
+                    </div>
+                </div>
+
+                <!-- ============ 板块4：补充字段 ============ -->
                 <div class="trade-section">
-                    <div class="trade-section-title">📝 补充字段 <span class="trade-section-sub">是否清盘（赎回可选）/ 产品优先级（买入选填，可多选）/ 对手方银行大额支付号</span></div>
+                    <div class="trade-section-title">📝 补充字段 <span class="trade-section-sub">到期时间 / 相关交易 / 备注 / 合同；是否清盘及对手方支付号仅赎回在此填写</span></div>
                     <div class="form-group">
                         <label>到期时间</label>
                         <input type="date" id="tradeExpectedDate">
                     </div>
                     <div class="grid-2">
-                        <div class="form-group">
+                        <div class="form-group" id="cpCnapsField">
                             <label>对手方银行大额支付号</label>
                             <input type="text" id="tradeCpCnaps" placeholder="对手方银行大额支付号（选填）">
                         </div>
@@ -556,6 +566,7 @@
             document.getElementById('flowNoteBlock').style.display = 'none';
             document.getElementById('flowNoteSection').style.display = 'none';
             document.getElementById('iborFieldsSection').style.display = 'none';
+            document.getElementById('subscribeErpSection').style.display = 'block';
             document.getElementById('flowNoteContent').innerHTML = '';
             document.getElementById('iborFieldsContent').innerHTML = '';
             if (document.getElementById('iborAssetTypeLabel')) document.getElementById('iborAssetTypeLabel').innerHTML = '';
@@ -597,6 +608,7 @@
                 document.getElementById('tradeProductPoolInfo').innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:16px;">请先选择产品</div>';
                 document.getElementById('flowNoteContent').innerHTML = '';
                 document.getElementById('iborFieldsContent').innerHTML = '';
+                document.getElementById('subscribeErpContent').innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:16px;">请先选择产品</div>';
                 document.getElementById('tradeValidationTip').style.display = 'none';
                 return;
             }
@@ -607,6 +619,8 @@
             renderProductPoolInfo(product);
             renderFlowNote(document.getElementById('tradeType').value);
             renderIBorFields(product.assetType, product);
+            renderSubscribeErpForm(product, getTradeAmount());
+            updateSubscribeErpVisibility(document.getElementById('tradeType').value);
             validateTradeForm();
         }
 
@@ -681,10 +695,7 @@
         function onTradeTypeChange() {
             validateTradeForm();
             var type = document.getElementById('tradeType').value;
-            var isRedeem = type === '赎回';
-            // 是否清盘：卖出赎回的可选；产品优先级：买入选填
-            document.getElementById('clearingField').style.display = isRedeem ? 'block' : 'none';
-            document.getElementById('priorityField').style.display = isRedeem ? 'none' : 'block';
+            updateSubscribeErpVisibility(type);
             renderFlowNote(type);
         }
 
@@ -875,9 +886,9 @@
             _iborSet(targetKey, targetKey === 'shares' ? resultBase : resultBase / _iborUnitFactor(targetKey));
         }
 
-        function onIborTradeAmountInput() { _iborOnInput('amount'); validateTradeForm(); }
-        function onIborTradePriceInput() { _iborOnInput('price'); validateTradeForm(); }
-        function onIborTradeSharesInput() { _iborOnInput('shares'); validateTradeForm(); }
+        function onIborTradeAmountInput() { _iborOnInput('amount'); syncSubscribeErpAmount(getTradeAmount()); validateTradeForm(); }
+        function onIborTradePriceInput() { _iborOnInput('price'); syncSubscribeErpAmount(getTradeAmount()); validateTradeForm(); }
+        function onIborTradeSharesInput() { _iborOnInput('shares'); syncSubscribeErpAmount(getTradeAmount()); validateTradeForm(); }
         function getTradeAmount() { return _iborValYuan('amount'); } // 统一返回元
         function getTradeSharesVal() { var v = _iborNum('iborTradeShares'); return v > 0 ? v : ''; }
 
@@ -959,18 +970,20 @@
                     file: fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0].name : ''
                 });
             });
+            var erpForms = isRedeem ? null : collectSubscribeErpForms();
             return {
                 product: product,
                 plan: plan,
                 isRedeem: isRedeem,
+                erpForms: erpForms,
                 amount: amount,
                 sharesVal: sharesVal,
                 counterpartyId: counterpartyId,
                 counterpartyName: cp ? cp.shortName : '',
-                priority: _getTradePriority(),
+                priority: isRedeem ? '' : erpForms.payment.priority,
                 expectedDate: document.getElementById('tradeExpectedDate').value,
-                cpCnaps: document.getElementById('tradeCpCnaps').value,
-                isClearing: isRedeem ? document.getElementById('tradeIsClearing').value : '',
+                cpCnaps: isRedeem ? document.getElementById('tradeCpCnaps').value : erpForms.payment.cpCnaps,
+                isClearing: isRedeem ? document.getElementById('tradeIsClearing').value : erpForms.payment.isClearing,
                 remark: document.getElementById('tradeRemark').value,
                 relatedTrade: document.getElementById('tradeRelatedTrade').value,
                 contracts: contracts
@@ -1005,6 +1018,8 @@
                 createTime: nowStr(),
                 remark: d.remark,
                 assetType: product.assetType || '',
+                erpPaymentForm: d.erpForms ? d.erpForms.payment : null,
+                erpInnovationForm: d.erpForms ? d.erpForms.innovation : null,
                 erpStep1Status: d.isRedeem ? '不适用' : '待执行',
                 erpStep1Type: d.isRedeem ? '' : '资金划拨(用款)',
                 erpStep1Time: '',
@@ -1116,6 +1131,7 @@
             };
             if (isNaN(d.amount) || d.amount <= 0) { alert('交易金额无效，请重新发起'); return; }
             if (!validateTradeBusiness(d)) return;
+            if (!d.isRedeem && !validateSubscribeErpForms({ payment: t.erpPaymentForm, innovation: t.erpInnovationForm })) return;
             if (!confirm('确认提交交易审批？\n\n交易类型：' + t.type + '\n交易金额：' + fmtMoney(t.applyAmount) + '\n关联产品：' + product.shortName)) return;
             t.status = '交易审批中';
             buildTradeApproval(t);
@@ -1132,6 +1148,7 @@
             if (isNaN(d.amount) || d.amount <= 0) { alert('请输入有效的交易金额（iBor板块-交易类字段）'); return; }
             if (!_iborCheckConsistency()) return;
             if (!validateTradeBusiness(d)) return;
+            if (!d.isRedeem && !validateSubscribeErpForms(d.erpForms)) return;
 
             var confirmMsg = '确认提交交易？\n\n交易类型：' + (d.isRedeem ? '赎回' : '买入（申购）') + '\n交易金额：' + fmtMoney(d.amount) + '\n关联产品：' + product.shortName + '\n\n';
             confirmMsg += '提交后进入OMS三级审批（投资经理→风控→部门经理）' + (d.isRedeem ? '' : '，审批通过后自动触发ERP用款流程') + '，请确认信息无误。';
@@ -1176,6 +1193,8 @@
                 html += '<div class="detail-info-item" style="margin-top:8px;"><div class="info-label">备注</div><div class="info-value">' + t.remark + '</div></div>';
             }
 
+            html += renderSubscribeErpDetails(t);
+
             // 赎回：财务对账确认 + 交易员补充信息（PRD（三）赎回流程改造）
             if (t.type === '赎回') {
                 html += '<div class="detail-section-title">财务对账确认信息</div>';
@@ -1200,7 +1219,7 @@
             }
 
             // 买入：ERP 执行信息（PRD（二）申购三级审批后自动触发ERP用款）
-            if (t.type === '买入' && t.erpStep1Status && t.erpStep1Status !== '不适用') {
+            if (_isSubscribeTrade(t) && t.erpStep1Status && t.erpStep1Status !== '不适用') {
                 html += '<div class="detail-section-title">ERP执行信息（三级审批通过后自动触发）</div>';
                 html += '<div class="detail-info-grid">';
                 html += '<div class="detail-info-item"><div class="info-label">ERP步骤1</div><div class="info-value">' + (t.erpStep1Type || '-') + '：<span class="status-badge ' + getStatusClass(t.erpStep1Status) + '">' + t.erpStep1Status + '</span></div></div>';
@@ -1521,12 +1540,15 @@
                     applyBuyHolding(buyProd, amount, t.id);
                 }
             }
-            // 申购差额：申报金额>实际成交金额时生成待还款记录
-            var diff = Math.round((t.applyAmount - amount) * 100) / 100;
+            // 申购差额：实际用款金额大于实际成交金额时生成待还款记录
+            var fundingAmount = t.erpPaymentForm && Number(t.erpPaymentForm.transferAmountPrincipal) > 0
+                ? Number(t.erpPaymentForm.transferAmountPrincipal)
+                : t.applyAmount;
+            var diff = Math.round((fundingAmount - amount) * 100) / 100;
             var diffTip = '';
             if (t.type !== '赎回' && diff > 0) {
                 createRepayItem('申购差额', t.id, t.productId, t.productName, diff);
-                diffTip = '\n申报与成交差额 ' + fmtMoney(diff) + ' 已进入待还款资金池，可在「还款管理」中发起集中还款。';
+                diffTip = '\n实际用款与成交差额 ' + fmtMoney(diff) + ' 已进入待还款资金池，可在「还款管理」中发起集中还款。';
             }
             alert('交易员确认完成，交易流程结束。\n最终实际成交金额：' + fmtMoney(amount) + '\n财务人员可基于此交易生成凭证。' + diffTip);
             refreshAfterProcess(t.id);

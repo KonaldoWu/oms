@@ -1,4 +1,4 @@
-﻿var ROLES = {
+var ROLES = {
     investment_manager: { name: '投资经理', label: '张明', dept: '创新金融业务总部', group: '专户投资组', investGroups: ['专户投资组','xn账户'] },
     trader: { name: '交易员', label: '李华', dept: '创新金融业务总部', group: '专户投资组', investGroups: ['专户投资组','xn账户'] },
     risk_control: { name: '部门风控', label: '刘伟', dept: '创新金融业务总部', group: '', investGroups: [] },
@@ -681,6 +681,270 @@ function filterNotifs(event, level) {
     document.addEventListener('mouseup', onMouseUp);
     document.addEventListener('click', resetModalPosition, true);
 })();
+
+// ==================== 申购 ERP 表单（两个交易入口共用） ====================
+var SUBSCRIBE_ERP_YES_NO = ['是', '否'];
+var SUBSCRIBE_ERP_PAY_ACCOUNTS = [
+    '招行上海分行营业部 1219****0001（募集资金专户）',
+    '工行上海分行 6222****0888（自有资金户）'
+];
+var SUBSCRIBE_ERP_RECEIVE_ACCOUNTS = [
+    '中信证券资产管理有限公司 6228****3003',
+    '华泰证券资产管理有限公司 6217****2002',
+    '国泰君安证券股份有限公司 6228****1001'
+];
+var SUBSCRIBE_ERP_FIELD_GROUPS = [
+    {
+        key: 'payment', tradeKey: 'erpPaymentForm', title: '步骤1：资金划拨（用款）', tag: 'OMS三级审批通过后自动发起',
+        fields: [
+            { key: 'ftpApplicable', label: '是否适用FTP计价', type: 'select', options: SUBSCRIBE_ERP_YES_NO, required: true, default: '是' },
+            { key: 'ftpType', label: 'FTP计价类型', type: 'select', options: ['固定FTP计价', '浮动FTP计价'], required: true, default: '固定FTP计价' },
+            { key: 'businessType', label: '业务类型', type: 'select', options: ['创新金融业务', '对外投资', '其他'], required: true, default: '创新金融业务' },
+            { key: 'isPaperSign', label: '是否纸签', type: 'select', options: SUBSCRIBE_ERP_YES_NO, required: true, default: '否' },
+            { key: 'productType', label: '产品类型', type: 'select', options: ['专户资管', '信托', 'ABS(中保登)', '碳金融'], default: function(ctx) {
+                var at = ctx.product.assetType || '';
+                if (at.indexOf('专户') >= 0) return '专户资管';
+                if (at.indexOf('信托') >= 0) return '信托';
+                if (at.indexOf('ABS') >= 0 || at.indexOf('结构化') >= 0) return 'ABS(中保登)';
+                return '碳金融';
+            } },
+            { key: 'project', label: '项目', type: 'select', options: ['创新金融FOF项目', '固收增强项目', '现金管理项目'], default: '创新金融FOF项目' },
+            { key: 'isFromDeposit', label: '用款资金是否来源于上存提取资金', type: 'select', options: SUBSCRIBE_ERP_YES_NO, required: true, default: '否' },
+            { key: 'fundPurpose', label: '资金用途', required: true, full: true, default: function(ctx) { return (ctx.product.shortName || '产品') + '申购款'; } },
+            { key: 'remark', label: '备注', type: 'textarea', full: true, default: function(ctx) { return (ctx.product.shortName || '产品') + '申购'; } },
+            { key: 'attachments', label: '附件', type: 'file', full: true },
+            { key: 'isHistoryData', label: '是否历史数据补录（暂）', type: 'select', options: SUBSCRIBE_ERP_YES_NO, required: true, default: '否' },
+            { key: 'bankDepositDays', label: '银行间-存款期限（天）' },
+            { key: 'bankDepositRate', label: '银行间-存款利率（%）' },
+            { key: 'reservationNo', label: '划拨-预约单号', type: 'select', options: ['YY20261027001', 'YY20261027002'] },
+            { key: 'transferDate', label: '划拨日期', type: 'date', required: true, default: function(ctx) { return ctx.today; } },
+            { key: 'transferTime', label: '划拨时间', type: 'time', required: true, default: '10:00' },
+            { key: 'plannedRepayDate', label: '计划还款日期', type: 'date', required: true, default: function(ctx) { return ctx.nextYear; } },
+            { key: 'plannedRepayTime', label: '计划还款时间', type: 'time', required: true, default: '10:00' },
+            { key: 'transferAmountPrincipal', label: '划拨金额（本金）', type: 'number', required: true, positive: true, amountLink: true, default: function(ctx) { return ctx.amount; } },
+            { key: 'transferAmountInterest', label: '划拨金额（利息）', type: 'number', required: true, default: '0' },
+            { key: 'repayPrincipal', label: '归还融资（本金）', type: 'number', required: true, default: '0' },
+            { key: 'repayInterest', label: '归还融资（利息）', type: 'number', required: true, default: '0' },
+            { key: 'paymentAccount', label: '付款账号', type: 'select', options: SUBSCRIBE_ERP_PAY_ACCOUNTS, required: true, default: SUBSCRIBE_ERP_PAY_ACCOUNTS[0] },
+            { key: 'receiveAccount', label: '收款账号', type: 'select', options: SUBSCRIBE_ERP_RECEIVE_ACCOUNTS, required: true, default: SUBSCRIBE_ERP_RECEIVE_ACCOUNTS[0] },
+            { key: 'isClearing', label: '是否清盘', type: 'select', options: SUBSCRIBE_ERP_YES_NO, required: true, default: '否' },
+            { key: 'priority', label: '产品优先级', type: 'checkbox', options: ['优先级', '次优先级'], full: true, default: function(ctx) { return ctx.priority || '优先级'; } },
+            { key: 'cpCnaps', label: '对手方银行大额支付号', default: function(ctx) { return ctx.cpCnaps || '123456789012'; } }
+        ]
+    },
+    {
+        key: 'innovation', tradeKey: 'erpInnovationForm', title: '步骤2：创新金融-资金划拨申请', tag: '步骤1完成后自动发起',
+        fields: [
+            { key: 'transferBusinessType', label: '划款业务类型', type: 'select', options: ['对外投资', '衍生品保证金', '其他'], required: true, default: '对外投资' },
+            { key: 'paymentPurpose', label: '付款用途', required: true, full: true, default: function(ctx) { return (ctx.product.shortName || '产品') + '申购款'; } },
+            { key: 'usePeriodDays', label: '用款期限（天）', type: 'number', step: '1', required: true, default: '365' },
+            { key: 'interestRate', label: '利率（%）', type: 'number', step: '0.0001', required: true, default: '3.5' },
+            { key: 'paymentAmount', label: '付款金额', type: 'number', required: true, positive: true, amountLink: true, default: function(ctx) { return ctx.amount; } },
+            { key: 'remark', label: '备注', type: 'textarea', full: true },
+            { key: 'attachments', label: '附件', type: 'file', full: true },
+            { key: 'paymentAccount', label: '划款账户', type: 'select', options: SUBSCRIBE_ERP_PAY_ACCOUNTS, required: true, default: SUBSCRIBE_ERP_PAY_ACCOUNTS[0] },
+            { key: 'receiveAccount', label: '收款单位账户', type: 'select', options: SUBSCRIBE_ERP_RECEIVE_ACCOUNTS, required: true, default: SUBSCRIBE_ERP_RECEIVE_ACCOUNTS[0] }
+        ]
+    }
+];
+
+function _subscribeErpEscape(value) {
+    return String(value === undefined || value === null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function _subscribeErpDate(offsetDays, baseDate) {
+    var d = baseDate ? new Date(baseDate + 'T00:00:00') : new Date();
+    d.setDate(d.getDate() + (offsetDays || 0));
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function _subscribeErpContext(product, amount, sourceTrade) {
+    var baseDate = sourceTrade && /^\d{4}-\d{2}-\d{2}/.test(sourceTrade.createTime || '') ? sourceTrade.createTime.slice(0, 10) : '';
+    return {
+        product: product || {},
+        amount: Number(amount) > 0 ? Math.round(Number(amount) * 100) / 100 : '',
+        today: _subscribeErpDate(0, baseDate),
+        nextYear: _subscribeErpDate(365, baseDate),
+        priority: sourceTrade ? sourceTrade.priority : '',
+        cpCnaps: sourceTrade ? (sourceTrade.cpCnaps || sourceTrade.tradeCpCnaps || '') : ''
+    };
+}
+function _subscribeErpDefault(field, ctx) {
+    var value = typeof field.default === 'function' ? field.default(ctx) : field.default;
+    return value === undefined || value === null ? '' : value;
+}
+function _subscribeErpFieldId(groupKey, fieldKey) { return 'erp_' + groupKey + '_' + fieldKey; }
+
+function renderSubscribeErpForm(product, amount, savedForms, sourceTrade) {
+    var container = document.getElementById('subscribeErpContent');
+    if (!container) return;
+    var ctx = _subscribeErpContext(product, amount, sourceTrade);
+    var html = '<div class="erp-flow-tip">申购时填写以下 ERP 表单；OMS 三级审批通过后，系统按步骤1 → 步骤2自动发起。带 * 为必填。</div>';
+    SUBSCRIBE_ERP_FIELD_GROUPS.forEach(function(group) {
+        var saved = savedForms && savedForms[group.key] ? savedForms[group.key] : {};
+        html += '<div class="erp-step-card" style="margin-bottom:12px;">';
+        html += '<div class="erp-step-header">' + group.title + '<span class="erp-step-tag">' + group.tag + '</span></div>';
+        html += '<div class="erp-step-body"><div class="grid-2">';
+        group.fields.forEach(function(field) {
+            var id = _subscribeErpFieldId(group.key, field.key);
+            var value = Object.prototype.hasOwnProperty.call(saved, field.key) ? saved[field.key] : _subscribeErpDefault(field, ctx);
+            var fullStyle = field.full ? ' style="grid-column:1/-1;"' : '';
+            html += '<div class="form-group"' + fullStyle + '><label for="' + id + '">' + field.label + (field.required ? ' <span style="color:var(--danger);">*</span>' : '') + '</label>';
+            if (field.type === 'select') {
+                var options = (field.options || []).slice();
+                if (value && options.indexOf(value) < 0) options.unshift(value);
+                html += '<select id="' + id + '"><option value="">' + (field.required ? '请选择' : '请选择（选填）') + '</option>';
+                options.forEach(function(opt) { html += '<option value="' + _subscribeErpEscape(opt) + '"' + (String(value) === String(opt) ? ' selected' : '') + '>' + _subscribeErpEscape(opt) + '</option>'; });
+                html += '</select>';
+            } else if (field.type === 'textarea') {
+                html += '<textarea id="' + id + '" rows="2">' + _subscribeErpEscape(value) + '</textarea>';
+            } else if (field.type === 'file') {
+                var existing = Array.isArray(value) ? value : (value ? [value] : []);
+                html += '<input type="file" id="' + id + '" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png" data-existing="' + _subscribeErpEscape(existing.join('|')) + '" style="padding:5px 10px;">';
+                if (existing.length) html += '<div class="form-hint">已保存附件：' + _subscribeErpEscape(existing.join('、')) + '；重新选择后追加</div>';
+            } else if (field.type === 'checkbox') {
+                var checkedValues = Array.isArray(value) ? value : String(value || '').split(/[、,]/);
+                html += '<div style="display:flex;gap:18px;align-items:center;min-height:38px;">';
+                (field.options || []).forEach(function(opt, optIndex) {
+                    html += '<label style="display:flex;align-items:center;gap:5px;font-weight:400;cursor:pointer;margin-bottom:0;"><input type="checkbox"' + (optIndex === 0 ? ' id="' + id + '"' : '') + ' name="' + id + '" value="' + _subscribeErpEscape(opt) + '"' + (checkedValues.indexOf(opt) >= 0 ? ' checked' : '') + '> ' + _subscribeErpEscape(opt) + '</label>';
+                });
+                html += '</div>';
+            } else {
+                var type = field.type || 'text';
+                var step = type === 'number' ? ' step="' + (field.step || '0.01') + '" min="0"' : '';
+                var keepAmountLink = !savedForms || !Object.prototype.hasOwnProperty.call(saved, field.key) || Number(value) === Number(ctx.amount);
+                var amountLink = field.amountLink ? ' data-amount-link="' + (keepAmountLink ? '1' : '0') + '" oninput="this.setAttribute(\'data-amount-link\',\'0\')"' : '';
+                html += '<input type="' + type + '" id="' + id + '" value="' + _subscribeErpEscape(value) + '"' + step + amountLink + '>';
+            }
+            html += '</div>';
+        });
+        html += '</div></div></div>';
+    });
+    container.innerHTML = html;
+}
+
+function updateSubscribeErpVisibility(type) {
+    var isRedeem = type === '赎回';
+    var block = document.getElementById('subscribeErpBlock');
+    if (block) block.style.display = isRedeem ? 'none' : 'block';
+    var priority = document.getElementById('priorityField');
+    if (priority) priority.style.display = 'none';
+    var clearing = document.getElementById('clearingField');
+    if (clearing) clearing.style.display = isRedeem ? 'block' : 'none';
+    var cpCnaps = document.getElementById('cpCnapsField');
+    if (cpCnaps) cpCnaps.style.display = isRedeem ? 'block' : 'none';
+}
+
+function syncSubscribeErpAmount(amount) {
+    var value = Number(amount) > 0 ? String(Math.round(Number(amount) * 100) / 100) : '';
+    [['payment', 'transferAmountPrincipal'], ['innovation', 'paymentAmount']].forEach(function(pair) {
+        var el = document.getElementById(_subscribeErpFieldId(pair[0], pair[1]));
+        if (el && el.getAttribute('data-amount-link') !== '0') el.value = value;
+    });
+}
+
+function collectSubscribeErpForms() {
+    var forms = { payment: {}, innovation: {} };
+    SUBSCRIBE_ERP_FIELD_GROUPS.forEach(function(group) {
+        group.fields.forEach(function(field) {
+            var id = _subscribeErpFieldId(group.key, field.key);
+            var el = document.getElementById(id);
+            if (!el && field.type !== 'checkbox') { forms[group.key][field.key] = ''; return; }
+            if (field.type === 'checkbox') {
+                var values = [];
+                document.querySelectorAll('input[name="' + id + '"]:checked').forEach(function(cb) { values.push(cb.value); });
+                forms[group.key][field.key] = values.join('、');
+            } else if (field.type === 'file') {
+                var files = el.getAttribute('data-existing') ? el.getAttribute('data-existing').split('|').filter(Boolean) : [];
+                if (el.files) Array.prototype.forEach.call(el.files, function(file) { if (files.indexOf(file.name) < 0) files.push(file.name); });
+                forms[group.key][field.key] = files;
+            } else {
+                forms[group.key][field.key] = String(el.value || '').trim();
+            }
+        });
+    });
+    return forms;
+}
+
+function _subscribeErpBlank(value) {
+    return value === undefined || value === null || (Array.isArray(value) ? value.length === 0 : String(value).trim() === '');
+}
+function getSubscribeErpValidationErrors(forms) {
+    var errors = [];
+    SUBSCRIBE_ERP_FIELD_GROUPS.forEach(function(group) {
+        var values = forms && forms[group.key] ? forms[group.key] : {};
+        group.fields.forEach(function(field) {
+            var value = values[field.key];
+            if (field.required && _subscribeErpBlank(value)) {
+                errors.push({ group: group.key, key: field.key, label: field.label, message: '请填写或选择' });
+            } else if (field.type === 'number' && !_subscribeErpBlank(value) && (!isFinite(Number(value)) || Number(value) < 0)) {
+                errors.push({ group: group.key, key: field.key, label: field.label, message: '请输入有效的非负数字' });
+            } else if (field.positive && !_subscribeErpBlank(value) && Number(value) <= 0) {
+                errors.push({ group: group.key, key: field.key, label: field.label, message: '必须大于0' });
+            }
+        });
+    });
+    return errors;
+}
+function validateSubscribeErpForms(forms, showAlert) {
+    var errors = getSubscribeErpValidationErrors(forms);
+    if (!errors.length) return true;
+    if (showAlert !== false) {
+        var message = errors.slice(0, 8).map(function(e) { return '【' + e.label + '】' + e.message; });
+        if (errors.length > 8) message.push('另有 ' + (errors.length - 8) + ' 项待完善');
+        alert('请完善申购 ERP 字段：\n' + message.join('\n'));
+        var block = document.getElementById('subscribeErpBlock');
+        var section = document.getElementById('subscribeErpSection');
+        if (block) block.style.display = 'block';
+        if (section) section.style.display = 'block';
+        var first = document.getElementById(_subscribeErpFieldId(errors[0].group, errors[0].key));
+        if (first) { first.style.borderColor = '#ED2D00'; first.focus(); first.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    }
+    return false;
+}
+
+function buildSubscribeErpDefaults(product, amount, sourceTrade) {
+    var ctx = _subscribeErpContext(product, amount, sourceTrade);
+    var forms = { payment: {}, innovation: {} };
+    SUBSCRIBE_ERP_FIELD_GROUPS.forEach(function(group) {
+        group.fields.forEach(function(field) {
+            var value = _subscribeErpDefault(field, ctx);
+            forms[group.key][field.key] = field.type === 'file' ? [] : String(value === undefined || value === null ? '' : value);
+        });
+    });
+    return forms;
+}
+function _isSubscribeTrade(trade) {
+    return !!trade && (String(trade.type || '').indexOf('买入') === 0 || trade.type === '申购');
+}
+function renderSubscribeErpDetails(trade) {
+    if (!_isSubscribeTrade(trade) || (!trade.erpPaymentForm && !trade.erpInnovationForm)) return '';
+    var html = '<div class="detail-section-title">ERP申购表单（发起交易时填写）</div>';
+    SUBSCRIBE_ERP_FIELD_GROUPS.forEach(function(group) {
+        var values = trade[group.tradeKey];
+        if (!values) return;
+        html += '<div style="font-size:13px;font-weight:600;color:var(--text-primary);margin:10px 0 8px;padding:6px 10px;background:var(--info-bg);border-radius:4px;">' + group.title + '</div>';
+        html += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:12px;">';
+        group.fields.forEach(function(field) {
+            var value = values[field.key];
+            if (Array.isArray(value)) value = value.join('、');
+            if (field.type === 'number' && !_subscribeErpBlank(value) && isFinite(Number(value))) value = Number(value).toLocaleString('zh-CN', { maximumFractionDigits: 4 });
+            if (_subscribeErpBlank(value)) value = '-';
+            html += '<div class="detail-info-item"' + (field.full ? ' style="grid-column:1/-1;"' : '') + '><div class="info-label">' + field.label + '</div><div class="info-value">' + _subscribeErpEscape(value) + '</div></div>';
+        });
+        html += '</div>';
+    });
+    return html;
+}
+
+// 为既有买入演示记录补齐 ERP 表单，便于直接查看详情和提交草稿。
+TRADES.forEach(function(trade) {
+    if (!_isSubscribeTrade(trade) || (trade.erpPaymentForm && trade.erpInnovationForm)) return;
+    var product = PRODUCTS.find(function(p) { return p.id === trade.productId; });
+    var forms = buildSubscribeErpDefaults(product, trade.applyAmount, trade);
+    if (!trade.erpPaymentForm) trade.erpPaymentForm = forms.payment;
+    if (!trade.erpInnovationForm) trade.erpInnovationForm = forms.innovation;
+});
 
 window.addEventListener('DOMContentLoaded', function() {
     initNotification();

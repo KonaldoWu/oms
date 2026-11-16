@@ -165,6 +165,11 @@ function _adRenderApprovalDetail(a) {
     body += '<div class="detail-info-item"><div class="info-label">当前状态</div><div class="info-value"><span class="status-badge ' + getStatusClass(a.status) + '">' + a.status + '</span></div></div>';
     body += '</div>';
 
+    if (a.type === '交易审批') {
+        var trade = TRADES.find(function(t) { return t.id === a.object; });
+        if (trade) body += renderSubscribeErpDetails(trade);
+    }
+
     body += '<div class="detail-section-title">审批流程</div>';
     body += '<div class="timeline">';
     a.steps.forEach(function(step) {

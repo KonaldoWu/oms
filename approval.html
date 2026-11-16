@@ -935,6 +935,7 @@
             html += _infoItem('发起时间', t.createTime);
             html += _infoItem('备注', t.remark, true);
             html += '</div>';
+            html += renderSubscribeErpDetails(t);
             if (t.actualDealAmount || t.actualArrivalAmount || t.financeConfirmStatus === '已确认') {
                 html += '<div class="detail-section-title">成交确认信息（财务对账 + 交易员补充）</div>';
                 html += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
