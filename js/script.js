@@ -101,11 +101,125 @@ function canApprove() {
 var PRODUCTS = [
     { id: 'P001', name: '演示-在投-专户', shortName: '演示-在投-专户', assetType: '专户资管产品', productType: '混合型', accountType: 'XIR_创新金融部专户(固收类)', hengtaiCode: 'XT20260301001', externalCode: '', dept: '创新金融业务总部', group: '专户投资组', expireDate: '', redeemable: true, status: '在投', nav: 1.0234, navDate: '2026-05-17', holdAmount: 15000000, planAmount: 20000000, usedAmount: 15000000, counterparty: '', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2026-03-01', description: '场景：在投+专户+计划已通过', tradeMarket: '场外市场', currency: 'CNY', establishDate: '2026-01-15', manager: '中信证券资产管理有限公司', remark: '', totalSubscribed: 25000000, totalRedeemed: 10000000, totalPrincipal: 0, totalInterest: 0 },
     { id: 'P002', name: '演示-在投-信托', shortName: '演示-在投-信托', assetType: '信托', productType: '固收类', accountType: 'XIR_创新金融部信托计划', hengtaiCode: 'XT20260420001', externalCode: '', dept: 'FICC固定收益业务总部', group: '理财投资组', expireDate: '2028-04-20', redeemable: true, status: '在投', nav: 1.0300, navDate: '2026-05-17', holdAmount: 6000000, cleanPrice: 100.25, planAmount: 8000000, usedAmount: 6000000, counterparty: 'CP007', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2026-04-20', description: '场景：在投+信托+计划已通过', tradeMarket: 'IB 银行间', currency: 'CNY', establishDate: '2026-04-20', startDate: '2026-04-20', faceValue: 100, totalScale: 50000000, financier: '盐城城投集团有限公司', manager: '华泰证券资产管理有限公司', guarantor: '江苏省信用再担保集团', remark: '', totalSubscribed: 8000000, totalRedeemed: 2000000, totalPrincipal: 0, totalInterest: 700000 },
-    { id: 'P003', name: '演示-在投-ABS', shortName: '演示-在投-ABS', assetType: 'ABS(中保登)', productType: '固收类', accountType: 'XIR_创新金融部_中保登', hengtaiCode: 'ABS20260519001', externalCode: '1101010901', dept: '创新金融业务总部', group: 'fb账户', expireDate: '2027-06-30', redeemable: true, status: '在投', nav: 1.0512, navDate: '2026-05-17', holdAmount: 7639500, cleanPrice: 99.80, planAmount: 10000000, usedAmount: 7639500, counterparty: 'CP001', tradeLimit: 5000000, accountMapping: '{"debit":"1101-交易性金融资产","credit":"1002-银行存款"}', poolUser: '刘伟', poolTime: '2025-09-10', description: '场景：在投+ABS中保登', tradeMarket: '中保登', currency: 'CNY', establishDate: '2025-09-10', startDate: '2025-09-10', actualMaturityDate: '2027-06-30', faceValue: 100, totalScale: 80000000, concentration: '12.5%', creditRating: 'AAA', originator: '远东国际融资租赁有限公司', underlyingAssetType: '融资租赁债权', trancheLevel: '优先', annualYield: 3.85, remark: '', totalSubscribed: 10000000, totalRedeemed: 0, totalPrincipal: 2360500, totalInterest: 243300.68 },
+    { id: 'P003', name: '演示-景明普惠金融2号资产支持计划优先A级', shortName: '演示-在投-ABS-A', parentId: 'MP001', assetType: 'ABS(中保登)', productType: '非标准资产支持证券', accountType: 'XIR_创新金融部_中保登', hengtaiCode: 'ABS20260519001', externalCode: '1101010901', dept: '创新金融业务总部', group: 'fb账户', expireDate: '2027-06-30', redeemable: true, status: '在投', nav: 1.0512, navDate: '2026-05-17', holdAmount: 7639500, cleanPrice: 99.80, planAmount: 10000000, usedAmount: 7639500, counterparty: 'CP001', tradeLimit: 5000000, accountMapping: '{"debit":"1101-交易性金融资产","credit":"1002-银行存款"}', poolUser: '刘伟', poolTime: '2025-09-10', description: '场景：在投+ABS中保登', tradeMarket: '中保登', currency: 'CNY', establishDate: '2025-09-10', startDate: '2025-09-10', actualMaturityDate: '2027-06-30', faceValue: 100, totalScale: 8000000000, creditRating: 'AAA', originator: '远东国际融资租赁有限公司', underlyingAssetType: '融资租赁债权', trancheLevel: '优先A级', annualYield: 3.85, remark: '', totalSubscribed: 10000000, totalRedeemed: 0, totalPrincipal: 2360500, totalInterest: 243300.68 },
     { id: 'P004', name: '演示-在投-碳金融', shortName: '演示-在投-碳金融', assetType: '碳金融业务', productType: '固收类', accountType: 'XIR_创新金融部碳金融', hengtaiCode: 'CF20260315001', externalCode: '', dept: '创新金融业务总部', group: 'fb账户', expireDate: '2027-03-15', redeemable: true, status: '在投', nav: 1.0000, navDate: '2026-05-20', holdAmount: 5000000, planAmount: 8000000, usedAmount: 5000000, counterparty: 'CP006', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2026-03-15', description: '场景：在投+碳金融', currency: 'CNY', regionalMarket: 'IB 银行间', counterpartyIbor: '上海环境能源交易所', annualYield: 4.2, remark: '', totalSubscribed: 5000000, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 },
     { id: 'P005', name: '演示-无计划-专户', shortName: '演示-无计划-专户', assetType: '专户资管产品', productType: 'FOF', accountType: 'XIR_创新金融部FOF组合1', hengtaiCode: 'XT20250910002', externalCode: '', dept: '创新金融业务总部', group: 'xn账户', expireDate: '', redeemable: true, status: '无计划', nav: 1.0156, navDate: '2026-05-16', holdAmount: 0, planAmount: 0, usedAmount: 0, counterparty: '', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2025-09-10', description: '场景：无计划+可发起新计划', tradeMarket: 'FOF', currency: 'CNY', establishDate: '2025-09-10', manager: '国泰君安证券股份有限公司', remark: '', totalSubscribed: 0, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 },
-    { id: 'P006', name: '演示-草稿-专户', shortName: '演示-草稿-专户', assetType: '专户资管产品', productType: '固收类', accountType: 'XIR_创新金融部专户(固收类)', hengtaiCode: 'XT20251105001', externalCode: '', dept: '创新金融业务总部', group: '专户投资组', expireDate: '', redeemable: true, status: '草稿', nav: 1.0000, navDate: '', holdAmount: 0, planAmount: 0, usedAmount: 0, counterparty: '', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2025-11-05', description: '场景：入池信息草稿', totalSubscribed: 0, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 }
+    { id: 'P006', name: '演示-草稿-专户', shortName: '演示-草稿-专户', assetType: '专户资管产品', productType: '固收类', accountType: 'XIR_创新金融部专户(固收类)', hengtaiCode: 'XT20251105001', externalCode: '', dept: '创新金融业务总部', group: '专户投资组', expireDate: '', redeemable: true, status: '草稿', nav: 1.0000, navDate: '', holdAmount: 0, planAmount: 0, usedAmount: 0, counterparty: '', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2025-11-05', description: '场景：入池信息草稿', totalSubscribed: 0, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 },
+    { id: 'P007', name: '演示-景明普惠金融2号资产支持计划次级', shortName: '演示-在投-ABS-次级', parentId: 'MP001', assetType: 'ABS(中保登)', productType: '非标准资产支持证券', accountType: 'XIR_创新金融部_中保登', hengtaiCode: 'ABS20260519002', externalCode: '1101010902', dept: '创新金融业务总部', group: 'fb账户', expireDate: '2027-06-30', redeemable: true, status: '在投', nav: 1.0000, navDate: '2026-05-17', holdAmount: 2000000, planAmount: 3000000, usedAmount: 2000000, counterparty: 'CP001', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2025-09-10', description: '场景：同一母产品下的次级子档', tradeMarket: '中保登', currency: 'CNY', establishDate: '2025-09-10', startDate: '2025-09-10', actualMaturityDate: '2027-06-30', faceValue: 100, totalScale: 2000000000, creditRating: 'NR', trancheLevel: '次级', annualYield: 0, remark: '', totalSubscribed: 2000000, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 }
 ];
+
+// ===== 母产品（结构化 ABS 专项计划）与子档（优先/夹层/次级） =====
+// 母产品字段：初始发行规模（入池一次性填写）、剩余可认购额度（业务维护）、公共基础信息；
+// 子档仍保存交易、持仓、兑付、评级、收益率等档位级信息。
+var PARENT_PRODUCTS = [
+    { id: 'MP001', name: '演示-景明普惠金融2号资产支持计划', accountType: 'XIR_创新金融部_中保登', initialIssueSize: 10000000000, remainingSubscription: 4000000000, originator: '远东国际融资租赁有限公司', underlyingAssetType: '融资租赁债权', manager: '华泰证券资产管理有限公司', startDate: '2025-09-10', tradeMarket: '中保登', currency: 'CNY', remark: '集中度 = 我方各档持仓合计 ÷ 剩余可认购额度' }
+];
+function getParentProduct(parentId) {
+    return PARENT_PRODUCTS.find(function(p) { return p.id === parentId; }) || null;
+}
+function getChildProducts(parentId) {
+    return PRODUCTS.filter(function(p) { return p.parentId === parentId; });
+}
+function getParentStats(parentId) {
+    var parent = getParentProduct(parentId);
+    if (!parent) return null;
+    var children = getChildProducts(parentId);
+    var stats = { holdAmount: 0, planAmount: 0, usedAmount: 0, totalPrincipal: 0, totalInterest: 0, concentration: null, concentrationText: '—' };
+    children.forEach(function(c) {
+        stats.holdAmount += c.holdAmount || 0;
+        stats.planAmount += c.planAmount || 0;
+        stats.usedAmount += c.usedAmount || 0;
+        stats.totalPrincipal += c.totalPrincipal || 0;
+        stats.totalInterest += c.totalInterest || 0;
+    });
+    if ((parent.remainingSubscription || 0) > 0) {
+        stats.concentration = stats.holdAmount / parent.remainingSubscription * 100;
+        stats.concentrationText = stats.concentration.toFixed(2) + '%';
+    }
+    return stats;
+}
+
+function getProductDisplayName(product) {
+    if (!product) return '';
+    if (!product.parentId) return product.shortName || product.name || '';
+    var parent = getParentProduct(product.parentId);
+    if (!parent) return product.name || product.shortName || '';
+    return parent.name + ' / ' + (product.trancheLevel || product.shortName || '-') + ' / ' + (product.hengtaiCode || '-');
+}
+
+// 计划集中度按计划申购完成后的口径计算；当前集中度仍只随实际持仓和剩余额度变化
+function calcPlanConcentration(parentId, subscribeAmount) {
+    var parent = getParentProduct(parentId);
+    var stats = getParentStats(parentId);
+    var result = { concentration: null, concentrationText: '—' };
+    if (!parent || !stats || (parent.remainingSubscription || 0) <= 0) return result;
+    var amount = Number(subscribeAmount);
+    if (isNaN(amount) || amount < 0) amount = 0;
+    result.concentration = (stats.holdAmount + amount) / parent.remainingSubscription * 100;
+    result.concentrationText = result.concentration.toFixed(2) + '%';
+    return result;
+}
+
+// 单据提交时记录母产品规模、额度、持仓和当前集中度；计划书还记录计划集中度
+function getParentSubmitData(product, planSubscribeAmount) {
+    if (!product || !product.parentId) return null;
+    var parent = getParentProduct(product.parentId);
+    var stats = getParentStats(product.parentId);
+    if (!parent || !stats) return null;
+    var now = new Date();
+    var recordTime = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + ' ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    var data = {
+        parentId: parent.id,
+        parentName: parent.name,
+        initialIssueSize: parent.initialIssueSize || 0,
+        remainingSubscription: parent.remainingSubscription || 0,
+        holdAmount: stats.holdAmount,
+        concentration: stats.concentration,
+        concentrationText: stats.concentrationText,
+        recordTime: recordTime
+    };
+    if (planSubscribeAmount !== undefined && planSubscribeAmount !== null) {
+        var planned = calcPlanConcentration(product.parentId, planSubscribeAmount);
+        data.planConcentration = planned.concentration;
+        data.planConcentrationText = planned.concentrationText;
+    }
+    return data;
+}
+
+function getPlanProductDetail(plan, productId) {
+    if (!plan) return null;
+    return (plan.productDetails || []).find(function(d) { return d.id === productId; }) || null;
+}
+
+function getPlanQuotaError(plan, productId, amount) {
+    if (!plan || !(amount > 0)) return '';
+    var totalRemaining = Math.max((plan.totalAmount || 0) - (plan.usedAmount || 0), 0);
+    if (amount > totalRemaining + 0.01) {
+        return '申报金额超出' + (plan.parentId ? '母产品' : '') + '计划剩余额度（' + formatMoney(totalRemaining) + '），请调整';
+    }
+    var detail = getPlanProductDetail(plan, productId);
+    if (detail && detail.amount !== null && detail.amount !== undefined && detail.amount !== '') {
+        var childRemaining = Math.max((Number(detail.amount) || 0) - (detail.usedAmount || 0), 0);
+        if (amount > childRemaining + 0.01) {
+            return '申报金额超出子档计划剩余额度（' + formatMoney(childRemaining) + '），请调整';
+        }
+    }
+    return '';
+}
+
+// 买入成交时同时更新计划总额度与对应子档额度；同一笔交易只更新一次
+function applyPlanTradeUsage(trade, amount) {
+    if (!trade || trade.type === '赎回' || trade.quotaApplied) return '';
+    var plan = PLANS.find(function(p) { return p.id === trade.planId; });
+    if (!plan) return '';
+    var error = getPlanQuotaError(plan, trade.productId, amount);
+    if (error) return error;
+    plan.usedAmount = (plan.usedAmount || 0) + amount;
+    var detail = getPlanProductDetail(plan, trade.productId);
+    if (detail) detail.usedAmount = (detail.usedAmount || 0) + amount;
+    trade.quotaApplied = true;
+    return '';
+}
 
 // ===== 持仓批次（产品×买入批次×剩余金额；兑息兑付确认时按批次勾选，兑付本金按勾选行占比分摊扣减） =====
 var HOLD_LOTS = [
@@ -131,13 +245,21 @@ var COUNTERPARTIES = [
 var PLANS = [
     { id: 'TP20260301001', name: '2026年Q1演示-在投-专户投资计划', dept: '创新金融业务总部', group: '专户投资组', trader: '李华', totalAmount: 20000000, usedAmount: 15000000, status: '已通过', creator: '张明', createTime: '2026-03-01 09:30', submitTime: '2026-03-01 09:30', file: '演示-在投-专户投资计划书.docx', products: ['P001'], productDetails: [{ id: 'P001', amount: 20000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '1年' }], remark: '场景：已通过+可发起交易' },
     { id: 'TP20260425001', name: '2026年4月信托固收投资计划', dept: 'FICC固定收益业务总部', group: '理财投资组', trader: '赵丽', totalAmount: 8000000, usedAmount: 6000000, status: '已通过', creator: '王强', createTime: '2026-04-25 11:00', submitTime: '2026-04-25 11:00', file: '信托固收投资计划书.docx', products: ['P002'], productDetails: [{ id: 'P002', amount: 8000000, direction: '申购', operationMode: '开放式', investMode: '代销', holdPeriod: '6个月' }], remark: '场景：已通过+信托产品' },
-    { id: 'TP20260515001', name: '2026年5月ABS专项投资计划', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 10000000, usedAmount: 8000000, status: '待审批', creator: '张明', createTime: '2026-05-15 09:30', submitTime: '2026-05-15 09:30', file: 'ABS专项投资计划书.docx', products: ['P003'], productDetails: [{ id: 'P003', amount: 10000000, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }], remark: '场景：待审批' },
+    { id: 'TP20260515001', name: '2026年5月ABS专项投资计划', parentId: 'MP001', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 15000000, subscribeAmount: 15000000, usedAmount: 8000000, planConcentration: 0.616, planConcentrationText: '0.62%', status: '待审批', creator: '张明', createTime: '2026-05-15 09:30', submitTime: '2026-05-15 09:30', file: 'ABS专项投资计划书.docx', products: ['P003', 'P007'], productDetails: [{ id: 'P003', amount: 10000000, usedAmount: 8000000, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }, { id: 'P007', amount: 5000000, usedAmount: 0, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }], remark: '场景：母产品整体申请，优先A级与次级分别控制额度' },
     { id: 'TP20260518001', name: '2026年5月FICC固收投资计划', dept: 'FICC固定收益业务总部', group: '理财投资组', trader: '赵丽', totalAmount: 25000000, usedAmount: 0, status: '已驳回', creator: '王强', createTime: '2026-05-18 10:00', submitTime: '', file: 'FICC固收投资计划书.pdf', products: ['P002'], productDetails: [{ id: 'P002', amount: 25000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '1年' }], remark: '场景：已驳回' },
     { id: 'TP20260520001', name: '2026年5月碳金融投资计划', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 5000000, usedAmount: 0, status: '已终止', creator: '张明', createTime: '2026-05-20 10:00', submitTime: '2026-05-20 10:00', file: '碳金融投资计划书.docx', products: ['P004'], productDetails: [{ id: 'P004', amount: 5000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '3个月' }], remark: '场景：已终止' },
     { id: 'TP20260601001', name: '2026年6月新计划草稿', dept: '创新金融业务总部', group: '专户投资组', trader: '李华', totalAmount: 5000000, usedAmount: 0, status: '草稿', creator: '张明', createTime: '2026-06-01 09:00', submitTime: '', file: '新计划草稿.docx', products: ['P005'], productDetails: [{ id: 'P005', amount: 5000000, direction: '申购', operationMode: '开放式', investMode: '代销', holdPeriod: '6个月' }], remark: '场景：草稿未提交' },
     // 演示用：全部字段已预填，列表直接点"提交审批"即可进入风控审批节点（demo账号可连续点通过走完流程）
     { id: 'TP20260911001', name: '2026年演示-预填完整投资计划', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 3000000, usedAmount: 0, status: '草稿', creator: '张明', createTime: '2026-09-11 09:00', submitTime: '', file: '2026年演示-预填完整投资计划书.docx', products: ['P004'], productDetails: [{ id: 'P004', amount: 3000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '6个月' }], remark: '演示用：全部字段已预填，直接点提交审批' }
 ];
+
+// 兼容单产品历史计划：子档已用额度初始等于计划已用额度
+PLANS.forEach(function(plan) {
+    var details = plan.productDetails || [];
+    if (details.length === 1 && (details[0].usedAmount === undefined || details[0].usedAmount === null)) {
+        details[0].usedAmount = plan.usedAmount || 0;
+    }
+});
 
 var TRADES = [
     // 买入-已结束：全流程完成（三级审批→ERP用款→成交确认→凭证推送）
@@ -328,7 +450,9 @@ function _fmtWan(v) { return (v / 10000).toLocaleString('zh-CN', { maximumFracti
 
 // 买入完结：增仓 + 累计申购 + 流水（持仓统一按金额）
 function applyBuyHolding(prod, amount, sourceId) {
-    if (!prod) return;
+    if (!prod) return false;
+    var source = TRADES.find(function(t) { return t.id === sourceId; });
+    if ((source && source.holdingApplied) || HOLD_LOGS.some(function(l) { return l.productId === prod.id && l.sourceId === sourceId && l.sourceType === '买入'; })) return false;
     var beforeAmt = prod.holdAmount || 0;
     prod.holdAmount = beforeAmt + (amount || 0);
     prod.totalSubscribed = (prod.totalSubscribed || 0) + (amount || 0);
@@ -336,23 +460,31 @@ function applyBuyHolding(prod, amount, sourceId) {
     addHoldLog(prod.id, '买入', sourceId, '持仓金额',
         _fmtWan(beforeAmt),
         _fmtWan(prod.holdAmount));
+    if (source) source.holdingApplied = true;
+    return true;
 }
 
 // 赎回完结：按金额扣减持仓 + 累计赎回 + 流水 + 已退出判定（OMS 只记金额台账，成本结转归 IBOR）
 function applyRedeemHolding(prod, amount, sourceId) {
-    if (!prod) return;
+    if (!prod) return false;
+    var source = TRADES.find(function(t) { return t.id === sourceId; });
+    if ((source && source.holdingApplied) || HOLD_LOGS.some(function(l) { return l.productId === prod.id && l.sourceId === sourceId && l.sourceType === '赎回'; })) return false;
     var beforeAmt = prod.holdAmount || 0;
     prod.holdAmount = Math.max(0, Math.round((beforeAmt - (amount || 0)) * 100) / 100);
     prod.totalRedeemed = (prod.totalRedeemed || 0) + (amount || 0);
     addHoldLog(prod.id, '赎回', sourceId, '持仓金额',
         _fmtWan(beforeAmt),
         _fmtWan(prod.holdAmount) + '（按金额扣减，成本结转由IBOR完成）');
+    if (source) source.holdingApplied = true;
     checkProductExit(prod);
+    return true;
 }
 
 // 兑付确认：按兑付本金金额冲减持仓 + 利息记累计（本金+利息=到账金额，由调用方校验后传入）
 function applyDividendHolding(prod, principalAmount, interestAmount, sourceId) {
     if (!prod) return 0;
+    var source = DIVIDENDS.find(function(d) { return d.id === sourceId; });
+    if (source && source.holdingApplied) return 0;
     principalAmount = principalAmount || 0;
     prod.totalPrincipal = (prod.totalPrincipal || 0) + principalAmount;
     prod.totalInterest = (prod.totalInterest || 0) + (interestAmount || 0);
@@ -364,13 +496,20 @@ function applyDividendHolding(prod, principalAmount, interestAmount, sourceId) {
             _fmtWan(prod.holdAmount) + '（兑付本金冲减' + principalAmount.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + '元）');
         checkProductExit(prod);
     }
+    if (source) source.holdingApplied = true;
     return principalAmount;
 }
 
-// 释放计划书已用额度：找该产品 status==='已通过' 的计划
-function releasePlanQuota(productId, amount) {
-    var plan = PLANS.find(function (pl) { return (pl.products || []).indexOf(productId) >= 0 && pl.status === '已通过'; });
-    if (plan) plan.usedAmount = Math.max(0, (plan.usedAmount || 0) - (amount || 0));
+// 释放计划总额度及对应子档已用额度；交易赎回优先按原交易关联的计划处理
+function releasePlanQuota(productId, amount, planId) {
+    var plan = planId
+        ? PLANS.find(function(pl) { return pl.id === planId; })
+        : PLANS.find(function(pl) { return (pl.products || []).indexOf(productId) >= 0 && pl.status === '已通过'; });
+    if (plan) {
+        plan.usedAmount = Math.max(0, (plan.usedAmount || 0) - (amount || 0));
+        var detail = getPlanProductDetail(plan, productId);
+        if (detail) detail.usedAmount = Math.max(0, (detail.usedAmount || 0) - (amount || 0));
+    }
     return plan;
 }
 

@@ -346,6 +346,19 @@
             return '¥' + Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
         function round2(v) { return Math.round(v * 100) / 100; }
+        function renderParentSubmitDataSection(data) {
+            if (!data) return '';
+            var html = '<div class="detail-section-title">提交时母产品信息</div>';
+            html += '<div class="detail-info-grid">';
+            html += '<div class="detail-info-item"><div class="info-label">提交时母产品名称</div><div class="info-value">' + (data.parentName || '-') + '</div></div>';
+            html += '<div class="detail-info-item"><div class="info-label">提交时母产品初始发行规模</div><div class="info-value text-mono">' + fmtMoney(data.initialIssueSize) + '</div></div>';
+            html += '<div class="detail-info-item"><div class="info-label">提交时剩余可认购额度</div><div class="info-value text-mono">' + fmtMoney(data.remainingSubscription) + '</div></div>';
+            html += '<div class="detail-info-item"><div class="info-label">提交时我方持仓</div><div class="info-value text-mono">' + fmtMoney(data.holdAmount) + '</div></div>';
+            html += '<div class="detail-info-item"><div class="info-label">提交时集中度</div><div class="info-value">' + (data.concentrationText || '-') + '</div></div>';
+            html += '<div class="detail-info-item"><div class="info-label">提交时记录时间</div><div class="info-value text-mono">' + (data.recordTime || '-') + '</div></div>';
+            html += '</div>';
+            return html;
+        }
         function nowStr() {
             var n = new Date();
             return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0') + ' ' + String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
@@ -459,7 +472,7 @@
                 }
                 html += '<tr>' +
                     '<td class="text-mono">' + t.id + '</td>' +
-                    '<td>' + t.productName + '</td>' +
+                    '<td>' + (getProductDisplayName(getProductOf(t)) || t.productName) + '</td>' +
                     '<td><span class="type-tag ' + typeCls + '">' + t.type + '</span></td>' +
                     '<td class="portfolio-cell">' + pf.name + '<br><span class="ibor-id">' + pf.id + '</span></td>' +
                     '<td class="text-mono">' + fmtMoney(t.applyAmount) + '</td>' +
@@ -546,7 +559,11 @@
             var sel = document.getElementById('nt_product');
             var opts = '<option value="">请选择产品（产品池中"在投/无计划"状态）</option>';
             PRODUCTS.filter(function(p) { return p.status === '在投' || p.status === '无计划'; }).forEach(function(p) {
-                opts += '<option value="' + p.id + '">' + p.shortName + '（' + p.hengtaiCode + '，' + p.status + '）</option>';
+                var parent = p.parentId ? getParentProduct(p.parentId) : null;
+                var optionText = parent
+                    ? parent.name + ' / ' + (p.trancheLevel || '-') + ' / ' + p.hengtaiCode + '（' + p.status + '）'
+                    : p.shortName + '（' + p.hengtaiCode + '，' + p.status + '）';
+                opts += '<option value="' + p.id + '">' + optionText + '</option>';
             });
             sel.innerHTML = opts;
             // 重置上下文与只读字段
@@ -629,9 +646,12 @@
             var el = document.getElementById('tradeProductPoolInfo');
             if (!product) { el.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:16px;">请先选择产品</div>'; return; }
             var at = product.assetType || '';
+            var child = product;
+            var parent = child.parentId ? getParentProduct(child.parentId) : null;
+            var parentStats = parent ? getParentStats(parent.id) : null;
             // 字段清单：[标签, 值]（空值展示为'-'）
             var fields = [
-                ['产品名称', product.name],
+                [parent ? '母产品名称' : '产品名称', parent ? parent.name : product.name],
                 ['产品简称', product.shortName],
                 ['内部编码', product.hengtaiCode],
                 ['外部编码', product.externalCode],
@@ -651,24 +671,26 @@
                 ]);
             } else if (at === 'ABS(中保登)' || at === '结构化产品') {
                 fields = fields.concat([
-                    ['交易市场', product.tradeMarket],
-                    ['开始日期', product.startDate || product.establishDate],
-                    ['预计到期日', product.expireDate],
-                    ['实际到期日', product.actualMaturityDate],
-                    ['面值', product.faceValue],
-                    ['产品总规模', product.totalScale ? fmtMoney(product.totalScale) : ''],
-                    ['集中度', product.concentration],
-                    ['信用评级', product.creditRating],
-                    ['原始权益人', product.originator],
-                    ['基础资产类型', product.underlyingAssetType],
-                    ['产品层级', product.trancheLevel],
-                    ['年化收益率(%)', product.annualYield]
+                    ['交易市场', parent ? parent.tradeMarket : child.tradeMarket],
+                    ['开始日期', parent ? (parent.startDate || child.startDate || child.establishDate) : (child.startDate || child.establishDate)],
+                    ['预计到期日', child.expireDate],
+                    ['实际到期日', child.actualMaturityDate],
+                    ['面值', child.faceValue],
+                    ['子档发行规模', child.totalScale ? fmtMoney(child.totalScale) : ''],
+                    ['母产品初始发行规模', parent && parent.initialIssueSize != null ? fmtMoney(parent.initialIssueSize) : ''],
+                    ['剩余可认购额度', parent && parent.remainingSubscription != null ? fmtMoney(parent.remainingSubscription) : ''],
+                    ['当前集中度', parentStats ? parentStats.concentrationText : ''],
+                    ['信用评级', child.creditRating],
+                    ['原始权益人', parent ? parent.originator : child.originator],
+                    ['基础资产类型', parent ? parent.underlyingAssetType : child.underlyingAssetType],
+                    ['产品层级', child.trancheLevel],
+                    ['预期年化收益率(%)', child.annualYield]
                 ]);
             } else if (at === '碳金融' || at === '碳金融业务') {
                 fields = fields.concat([
-                    ['区域市场', product.regionalMarket],
+                    ['交易所', product.regionalMarket],
                     ['交易对手方', product.counterpartyIbor],
-                    ['年化收益率(%)', product.annualYield],
+                    ['预期年化收益率(%)', product.annualYield],
                     ['预期到期日', product.expireDate]
                 ]);
             } else {
@@ -681,7 +703,7 @@
                     ['管理人', product.manager]
                 ]);
             }
-            fields.push(['备注', product.remark]);
+            fields.push(['备注', parent ? parent.remark : product.remark]);
 
             var html = '<div class="grid-2">';
             fields.forEach(function(f) {
@@ -926,13 +948,19 @@
             if (!product || !document.getElementById('newTradeModal') || document.getElementById('newTradeModal').style.display === 'none') { tipEl.style.display = 'none'; return; }
             var plan = getApprovedPlanOf(product.id);
             var remainAmount = plan ? (plan.totalAmount - plan.usedAmount) : 0;
+            var detail = getPlanProductDetail(plan, product.id);
+            var childRemaining = detail ? Math.max((Number(detail.amount) || 0) - (detail.usedAmount || 0), 0) : remainAmount;
             var html = '<div class="tip-item"><span class="tip-icon">⚠</span><span>校验规则：</span></div>';
 
             var check1Pass = true;
             var type = document.getElementById('tradeType').value;
             if (type !== '赎回' && !isNaN(amount) && amount > 0) {
-                check1Pass = amount <= remainAmount;
-                html += '<div class="tip-item"><span class="' + (check1Pass ? 'tip-pass' : 'tip-fail') + '">' + (check1Pass ? '✓' : '✗') + '</span><span>申报金额 ≤ 计划书剩余可投额度（' + fmtMoney(remainAmount) + '）</span></div>';
+                check1Pass = !!plan && !getPlanQuotaError(plan, product.id, amount);
+                html += '<div class="tip-item"><span class="' + (check1Pass ? 'tip-pass' : 'tip-fail') + '">' + (check1Pass ? '✓' : '✗') + '</span><span>申报金额 ≤ ' + (plan && plan.parentId ? '母产品' : '') + '计划剩余额度（' + fmtMoney(remainAmount) + '）</span></div>';
+                if (plan && plan.parentId && detail) {
+                    var childPass = amount <= childRemaining;
+                    html += '<div class="tip-item"><span class="' + (childPass ? 'tip-pass' : 'tip-fail') + '">' + (childPass ? '✓' : '✗') + '</span><span>申报金额 ≤ 子档计划剩余额度（' + fmtMoney(childRemaining) + '）</span></div>';
+                }
             }
 
             var check2Pass = product.status === '在投' || product.status === '无计划';
@@ -997,7 +1025,7 @@
                 id: 'TRX' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + String(Math.floor(Math.random() * 900) + 100),
                 planId: d.plan ? d.plan.id : '',
                 productId: product.id,
-                productName: product.shortName,
+                productName: getProductDisplayName(product),
                 counterpartyId: d.counterpartyId,
                 counterpartyName: d.counterpartyName,
                 type: d.isRedeem ? '赎回' : '买入',
@@ -1094,8 +1122,8 @@
             var product = d.product;
             if (!d.isRedeem) {
                 if (!d.plan) { alert('该产品无"已通过"的投资计划书，无法发起买入交易'); return false; }
-                var remainAmount = d.plan.totalAmount - d.plan.usedAmount;
-                if (d.amount > remainAmount) { alert('申报金额超出计划剩余可投额度（' + fmtMoney(remainAmount) + '），请调整'); return false; }
+                var quotaError = getPlanQuotaError(d.plan, product.id, d.amount);
+                if (quotaError) { alert(quotaError); return false; }
                 if (product.status !== '在投' && product.status !== '无计划') { alert('产品当前状态为"' + product.status + '"，无法发起买入交易'); return false; }
             } else {
                 var holdQty = product.holdAmount || 0;
@@ -1125,14 +1153,17 @@
             if (!product) return;
             var d = {
                 product: product,
-                plan: getApprovedPlanOf(product.id),
+                plan: PLANS.find(function(p) { return p.id === t.planId; }),
                 isRedeem: t.type === '赎回',
                 amount: t.applyAmount
             };
             if (isNaN(d.amount) || d.amount <= 0) { alert('交易金额无效，请重新发起'); return; }
             if (!validateTradeBusiness(d)) return;
             if (!d.isRedeem && !validateSubscribeErpForms({ payment: t.erpPaymentForm, innovation: t.erpInnovationForm })) return;
-            if (!confirm('确认提交交易审批？\n\n交易类型：' + t.type + '\n交易金额：' + fmtMoney(t.applyAmount) + '\n关联产品：' + product.shortName)) return;
+            if (!confirm('确认提交交易审批？\n\n交易类型：' + t.type + '\n交易金额：' + fmtMoney(t.applyAmount) + '\n关联产品：' + getProductDisplayName(product))) return;
+            var parentSubmitData = getParentSubmitData(product);
+            if (parentSubmitData) t.parentSubmitData = parentSubmitData;
+            else delete t.parentSubmitData;
             t.status = '交易审批中';
             buildTradeApproval(t);
             alert('交易已提交，编号: ' + t.id + '\n\n已进入OMS三级审批（投资经理→风控→部门经理）。');
@@ -1150,11 +1181,13 @@
             if (!validateTradeBusiness(d)) return;
             if (!d.isRedeem && !validateSubscribeErpForms(d.erpForms)) return;
 
-            var confirmMsg = '确认提交交易？\n\n交易类型：' + (d.isRedeem ? '赎回' : '买入（申购）') + '\n交易金额：' + fmtMoney(d.amount) + '\n关联产品：' + product.shortName + '\n\n';
+            var confirmMsg = '确认提交交易？\n\n交易类型：' + (d.isRedeem ? '赎回' : '买入（申购）') + '\n交易金额：' + fmtMoney(d.amount) + '\n关联产品：' + getProductDisplayName(product) + '\n\n';
             confirmMsg += '提交后进入OMS三级审批（投资经理→风控→部门经理）' + (d.isRedeem ? '' : '，审批通过后自动触发ERP用款流程') + '，请确认信息无误。';
             if (!confirm(confirmMsg)) return;
 
             var newTrade = buildTradeRecord(d, '交易审批中');
+            var parentSubmitData = getParentSubmitData(product);
+            if (parentSubmitData) newTrade.parentSubmitData = parentSubmitData;
             TRADES.push(newTrade);
             buildTradeApproval(newTrade);
 
@@ -1176,7 +1209,7 @@
             var html = '<div class="detail-section-title">基本信息</div>';
             html += '<div class="detail-info-grid">';
             html += '<div class="detail-info-item"><div class="info-label">交易单号</div><div class="info-value text-mono">' + t.id + '</div></div>';
-            html += '<div class="detail-info-item"><div class="info-label">产品名称</div><div class="info-value">' + t.productName + '</div></div>';
+            html += '<div class="detail-info-item"><div class="info-label">产品名称</div><div class="info-value">' + (getProductDisplayName(getProductOf(t)) || t.productName) + '</div></div>';
             html += '<div class="detail-info-item"><div class="info-label">交易类型</div><div class="info-value"><span class="type-tag ' + (t.type === '买入' ? 'buy' : 'redeem') + '">' + t.type + '</span></div></div>';
             html += '<div class="detail-info-item"><div class="info-label">交易状态</div><div class="info-value"><span class="status-badge ' + getStatusClass(t.status) + '">' + t.status + '</span></div></div>';
             html += '<div class="detail-info-item"><div class="info-label">投资组合</div><div class="info-value">' + pf.name + '</div></div>';
@@ -1188,6 +1221,7 @@
             html += '<div class="detail-info-item"><div class="info-label">发起时间</div><div class="info-value text-mono">' + t.createTime + '</div></div>';
             html += '<div class="detail-info-item"><div class="info-label">关联计划书</div><div class="info-value text-mono">' + (t.planId || '-') + '</div></div>';
             html += '</div>';
+            html += renderParentSubmitDataSection(t.parentSubmitData);
 
             if (t.remark) {
                 html += '<div class="detail-info-item" style="margin-top:8px;"><div class="info-label">备注</div><div class="info-value">' + t.remark + '</div></div>';
@@ -1498,7 +1532,7 @@
             var product = getProductOf(t);
             if (product) {
                 applyRedeemHolding(product, amount, t.id);
-                releasePlanQuota(product.id, amount);
+                releasePlanQuota(product.id, amount, t.planId);
             }
 
             // 生成待还款记录（赎回回款：按实际到账金额，进入待还款资金池）
@@ -1515,6 +1549,8 @@
             if (!t || !ap) return;
             var amount = parseFloat(document.getElementById('traderLineAmount').value);
             if (isNaN(amount) || amount <= 0) { alert('请输入有效的实际成交金额'); return; }
+            var quotaError = applyPlanTradeUsage(t, amount);
+            if (quotaError) { alert(quotaError); return; }
             var fileInput = document.getElementById('traderLineFile');
             var fileName = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0].name : '';
             var now = nowStr();
@@ -1531,9 +1567,7 @@
             t.status = '已结束';
             t.voucherStatus = '待生成';
             if (ap.steps.every(function(s) { return s.status === '已完成'; })) ap.status = '已通过';
-            // 更新计划书已用额度 + 买入完结持仓联动（增仓+累计申购+流水）
-            var plan = PLANS.find(function(p) { return p.id === t.planId; });
-            if (plan && t.type !== '赎回') plan.usedAmount = (plan.usedAmount || 0) + amount;
+            // 买入完结持仓联动（增仓+累计申购+流水）；两级计划额度已在状态变更前更新
             if (t.type !== '赎回') {
                 var buyProd = getProductOf(t);
                 if (buyProd) {

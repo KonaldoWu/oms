@@ -227,10 +227,21 @@
         function renderInfoTable() {
             var rows = [
                 [{ l: '编号', v: plan.id }, { l: '名称', v: plan.name }, { l: '业务部门', v: plan.dept || '-' }],
-                [{ l: '总额度(元)', v: formatNum(plan.totalAmount) }, { l: '已用额度(元)', v: formatNum(plan.usedAmount) }, { l: '状态', v: '<span class="status-badge ' + getStatusClass(plan.status) + '">' + plan.status + '</span>', html: true }],
+                [{ l: '总额度(元)', v: formatNum(plan.totalAmount) }, { l: '已用额度(元)', v: formatNum(plan.usedAmount) }, { l: '状态', v: '<span class="status-badge ' + getStatusClass(plan.status) + '">' + plan.status + '</span>', html: true }]
+            ];
+            if (plan.parentId) {
+                var parent = getParentProduct(plan.parentId);
+                var parentStats = getParentStats(plan.parentId);
+                rows.push([
+                    { l: '母产品名称', v: parent ? parent.name : '-' },
+                    { l: '当前集中度', v: parentStats ? parentStats.concentrationText : '—' },
+                    { l: '计划集中度', v: plan.planConcentrationText || '—' }
+                ]);
+            }
+            rows.push(
                 [{ l: '交易员', v: plan.trader || '-' }, { l: '投资经理', v: plan.creator || '-' }, { l: '创建人', v: plan.creator || '-' }],
                 [{ l: '创建时间', v: plan.createTime || '-' }, { l: '提交时间', v: plan.submitTime || '-' }, { l: '备注', v: plan.remark || '-' }]
-            ];
+            );
             var html = '';
             rows.forEach(function(row) {
                 html += '<tr>';
@@ -245,7 +256,7 @@
         // 关联产品
         function renderProducts() {
             var tbody = document.getElementById('productTableBody');
-            var details = plan.productDetails || plan.products.map(function(pid) { return { id: pid }; });
+            var details = plan.productDetails || (plan.products || []).map(function(pid) { return { id: pid }; });
             if (!details.length) {
                 tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:20px;">暂无关联产品</td></tr>';
                 return;
@@ -256,12 +267,12 @@
                 if (!p) return;
                 html += '<tr>';
                 html += '<td class="text-mono">' + (p.hengtaiCode || '-') + '</td>';
-                html += '<td><a class="product-name-link" href="product_detail.html?id=' + p.id + '">' + p.name + '</a></td>';
+                html += '<td><a class="product-name-link" href="product_detail.html?id=' + p.id + '">' + escapeText(getProductDisplayName(p) || p.name) + '</a></td>';
                 html += '<td>' + (p.externalCode || '-') + '</td>';
                 html += '<td>' + (p.productType || '-') + '</td>';
                 html += '<td>' + (p.accountType || '-') + '</td>';
-                html += '<td class="text-mono">' + (d.amount != null ? formatNum(d.amount) : formatNum(p.planAmount)) + '</td>';
-                html += '<td class="text-mono">' + formatNum(p.usedAmount) + '</td>';
+                html += '<td class="text-mono">' + formatNum(d.amount) + '</td>';
+                html += '<td class="text-mono">' + formatNum(d.usedAmount == null || d.usedAmount === '' ? 0 : d.usedAmount) + '</td>';
                 html += '<td>' + (d.direction || '-') + '</td>';
                 html += '<td>' + (d.operationMode || '-') + '</td>';
                 html += '<td>' + (d.investMode || '-') + '</td>';
@@ -283,11 +294,11 @@
                 idx++;
                 var rows = [
                     [{ l: '外部编码', v: p.externalCode }, { l: '产品类型', v: p.productType }, { l: '账套类型', v: p.accountType }],
-                    [{ l: '计划额度(元)', v: d.amount != null ? formatNum(d.amount) : formatNum(p.planAmount) }, { l: '已用额度(元)', v: formatNum(p.usedAmount) }, { l: '投资方向', v: d.direction }],
+                    [{ l: '计划额度(元)', v: formatNum(d.amount) }, { l: '已用额度(元)', v: formatNum(d.usedAmount == null || d.usedAmount === '' ? 0 : d.usedAmount) }, { l: '投资方向', v: d.direction }],
                     [{ l: '运作方式', v: d.operationMode }, { l: '投资方式', v: d.investMode }, { l: '持有期限', v: d.holdPeriod }]
                 ];
                 html += '<div class="print-product-card">';
-                html += '<div class="print-product-title">' + idx + '. ' + escapeText(p.name) + '（' + escapeText(p.hengtaiCode || p.id) + '）</div>';
+                html += '<div class="print-product-title">' + idx + '. ' + escapeText(getProductDisplayName(p) || p.name) + '（' + escapeText(p.hengtaiCode || p.id) + '）</div>';
                 html += '<table class="print-kv-table">';
                 rows.forEach(function(row) {
                     html += '<tr>';

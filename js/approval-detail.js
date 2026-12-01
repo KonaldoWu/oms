@@ -165,7 +165,30 @@ function _adRenderApprovalDetail(a) {
     body += '<div class="detail-info-item"><div class="info-label">当前状态</div><div class="info-value"><span class="status-badge ' + getStatusClass(a.status) + '">' + a.status + '</span></div></div>';
     body += '</div>';
 
-    if (a.type === '交易审批') {
+    if (a.type === '投资计划书审批') {
+        var plan = PLANS.find(function(p) { return p.id === a.object; });
+        if (plan) {
+            var planDetails = plan.productDetails || (plan.products || []).map(function(pid) { return { id: pid }; });
+            var firstPlanProduct = planDetails.length ? PRODUCTS.find(function(p) { return p.id === planDetails[0].id; }) : null;
+            var planParentId = plan.parentId || (firstPlanProduct && firstPlanProduct.parentId);
+            var planParent = planParentId ? getParentProduct(planParentId) : null;
+            var planParentStats = planParent ? getParentStats(planParent.id) : null;
+            body += '<div class="detail-section-title">计划书申请信息</div>';
+            body += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">';
+            body += '<div class="detail-info-item"><div class="info-label">总额度</div><div class="info-value">' + _adFmtPM(plan.totalAmount) + ' 元</div></div>';
+            body += '<div class="detail-info-item"><div class="info-label">母产品</div><div class="info-value">' + (planParent ? planParent.name : '—') + '</div></div>';
+            body += '<div class="detail-info-item"><div class="info-label">当前集中度</div><div class="info-value">' + (planParentStats ? planParentStats.concentrationText : '—') + '</div></div>';
+            body += '<div class="detail-info-item"><div class="info-label">计划集中度</div><div class="info-value">' + (plan.planConcentrationText || '—') + '</div></div>';
+            planDetails.forEach(function(d) {
+                var product = PRODUCTS.find(function(p) { return p.id === d.id; });
+                var productName = getProductDisplayName(product) || (product ? (product.shortName || product.name) : d.id);
+                var detailAmount = d.amount !== undefined && d.amount !== null && d.amount !== '' ? d.amount : (planDetails.length === 1 ? plan.totalAmount : null);
+                var detailAmountText = detailAmount !== undefined && detailAmount !== null && detailAmount !== '' ? _adFmtPM(detailAmount) + ' 元' : '—';
+                body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">子档：' + productName + '</div><div class="info-value">计划额度：' + detailAmountText + '　｜　方向：' + (d.direction || '—') + '</div></div>';
+            });
+            body += '</div>';
+        }
+    } else if (a.type === '交易审批') {
         var trade = TRADES.find(function(t) { return t.id === a.object; });
         if (trade) body += renderSubscribeErpDetails(trade);
     }
@@ -279,7 +302,7 @@ function _adRenderDividendDetail(a) {
     body += '<div class="detail-info-item"><div class="info-label">发起时间</div><div class="info-value">' + d.createTime + '</div></div>';
     if (d.productName) {
         body += '<div class="detail-info-item"><div class="info-label">关联产品</div><div class="info-value">' + d.productName + ' (' + d.productId + ')</div></div>';
-        body += '<div class="detail-info-item"><div class="info-label">产品内部编码</div><div class="info-value">' + (d.innerCode || '-') + '</div></div>';
+        body += '<div class="detail-info-item"><div class="info-label">内部编码</div><div class="info-value">' + (d.innerCode || '-') + '</div></div>';
         body += '<div class="detail-info-item"><div class="info-label">产品外部编码</div><div class="info-value">' + (d.externalCode || '-') + '</div></div>';
     } else {
         body += '<div class="detail-info-item"><div class="info-label">关联产品</div><div class="info-value" style="color:var(--text-muted);">待交易员关联</div></div>';
@@ -331,7 +354,9 @@ function _adRenderDividendDetail(a) {
         body += '<select id="adDivMatchProduct" onchange="onAdDvProductChange()" style="' + _inputStyle + '">';
         body += '<option value="">请选择关联产品</option>';
         _adDvEligibleProducts().forEach(function(p) {
-            body += '<option value="' + p.id + '">' + p.name + '（' + p.assetType + '，持仓金额 ' + _adFmtPM(p.holdAmount) + ' 元）</option>';
+            var parent = p.parentId ? getParentProduct(p.parentId) : null;
+            var label = parent ? parent.name + ' / ' + (p.trancheLevel || p.shortName) + ' / ' + p.hengtaiCode : p.name;
+            body += '<option value="' + p.id + '">' + label + '（持仓金额 ' + _adFmtPM(p.holdAmount) + ' 元）</option>';
         });
         body += '</select></div>';
         body += '<div id="adDivMatchHoldTip" style="font-size:var(--font-size-xs);color:var(--text-muted);margin-bottom:10px;"></div>';
@@ -407,7 +432,10 @@ function onAdDvProductChange() {
     var prod = PRODUCTS.find(function(p) { return p.id === pid; });
     var tip = document.getElementById('adDivMatchHoldTip');
     if (!prod) { if (tip) tip.innerHTML = ''; updateAdDvCheckTip(); return; }
-    if (tip) tip.innerHTML = '已选产品持仓金额：<b>' + _adFmtPM(prod.holdAmount) + ' 元</b>，内部编码 ' + (prod.hengtaiCode || '-') + ' / 外部编码 ' + (prod.externalCode || '-') + '；兑付本金按持仓金额口径冲减，兑付本金不可超过持仓金额。';
+    var parent = prod.parentId ? getParentProduct(prod.parentId) : null;
+    var stats = parent ? getParentStats(parent.id) : null;
+    var parentText = parent && stats ? '母产品：' + parent.name + '；当前集中度 ' + stats.concentrationText + '；' : '';
+    if (tip) tip.innerHTML = parentText + '已选产品持仓金额：<b>' + _adFmtPM(prod.holdAmount) + ' 元</b>，内部编码 ' + (prod.hengtaiCode || '-') + ' / 外部编码 ' + (prod.externalCode || '-') + '；纯利息不影响集中度，兑付本金按持仓金额口径冲减且不可超过持仓金额。';
     updateAdDvCheckTip();
 }
 // ===== 金额单位切换（万元/元，默认万元；元 6 位小数、万元 2 位小数） =====
@@ -624,6 +652,13 @@ function approveAdItem(id) {
     if (!confirm('确认通过该审批？')) return;
     var currentStep = a.steps.find(function(s) { return s.status === '当前'; });
     if (currentStep) {
+        if (a.type === '交易审批' && currentStep.title.indexOf('交易员确认') === 0) {
+            var confirmTrade = TRADES.find(function(t) { return t.id === a.object; });
+            if (confirmTrade) {
+                var quotaError = applyPlanTradeUsage(confirmTrade, confirmTrade.applyAmount);
+                if (quotaError) { alert(quotaError); return; }
+            }
+        }
         currentStep.status = '已完成';
         currentStep.time = new Date().toISOString().slice(0, 16).replace('T', ' ');
         var opinionEl = document.getElementById('adApprovalOpinion');
@@ -669,8 +704,13 @@ function _adSyncTradeOnStepComplete(approval, completedStep) {
         trade.traderConfirmStatus = '已确认';
         trade.status = '已成交';
         trade.actualDealAmount = trade.applyAmount;
+        trade.dealAmount = trade.applyAmount;
         trade.traderConfirmTime = now;
         trade.voucherStatus = '待生成';
+        if (trade.type !== '赎回') {
+            var buyProduct = PRODUCTS.find(function(p) { return p.id === trade.productId; });
+            applyBuyHolding(buyProduct, trade.actualDealAmount, trade.id);
+        }
     }
 }
 
