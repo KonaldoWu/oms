@@ -266,6 +266,35 @@
     </div>
 
 
+    <div id="listParentEditModal" class="modal">
+        <div class="modal-content" style="width:820px;max-height:85vh;overflow-y:auto;">
+            <div class="modal-header">
+                <h3>编辑母产品</h3>
+                <button class="btn btn-ghost btn-sm" onclick="closeListParentEditModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="grid-2" style="gap:10px;">
+                    <div class="form-group"><label>母产品名称 <span style="color:red;">*</span></label><input type="text" id="lpName"></div>
+                    <div class="form-group"><label>管理人 <span style="color:red;">*</span></label><input type="text" id="lpManager"></div>
+                    <div class="form-group"><label>初始发行规模（元） <span style="color:red;">*</span></label><input type="number" id="lpInitialIssueSize" min="0.01" step="0.01"></div>
+                    <div class="form-group"><label>产品当前存续总份额（万份） <span style="color:red;">*</span></label><input type="number" id="lpOutstandingShares" min="0.01" step="0.01"><div class="form-hint">暂由业务手工维护，后续对接官网/报告自动更新</div></div>
+                    <div class="form-group"><label>开始日期 <span style="color:red;">*</span></label><input type="date" id="lpStartDate"></div>
+                    <div class="form-group"><label>原始权益人</label><input type="text" id="lpOriginator"></div>
+                    <div class="form-group"><label>权益人代码</label><input type="text" id="lpOriginatorCode"></div>
+                    <div class="form-group"><label>基础资产类型</label><input type="text" id="lpUnderlyingAssetType"></div>
+                    <div class="form-group"><label>交易市场</label><select id="lpTradeMarket"><option value="中保登">中保登</option><option value="上交所">上交所</option><option value="深交所">深交所</option><option value="银行间">银行间</option><option value="无场所">无场所</option></select></div>
+                    <div class="form-group"><label>币种</label><select id="lpCurrency"><option value="CNY">人民币</option></select></div>
+                    <div class="form-group" style="grid-column:1/-1;"><label>备注</label><input type="text" id="lpRemark" maxlength="200"></div>
+                </div>
+                <div class="form-hint" style="margin-top:10px;">当前集中度不允许人工编辑；保存后按“我方持有份额合计 ÷ 产品当前存续总份额”自动重算。</div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeListParentEditModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveListParentEdit()">保存</button>
+            </div>
+        </div>
+    </div>
+
     <script src="js/script.js"></script>
     <script>
         initLayout('product.html', '产品管理');
@@ -410,7 +439,8 @@
                 var nameLink = '<a class="product-name-link" href="parent_detail.html?id=' + parent.id + '">' + parent.name + '（母产品）</a>';
                 var actionHtml = '<a class="btn btn-info btn-sm" href="parent_detail.html?id=' + parent.id + '">详情</a> ';
                 if (_perm.canEditProduct && !_perm.isReadOnly) {
-                    actionHtml += '<button class="btn btn-ghost btn-sm" onclick="openEditModal(\'' + firstChild.id + '\')">编辑</button>';
+                    actionHtml += '<button class="btn btn-ghost btn-sm" onclick="openListParentEditModal(\'' + parent.id + '\')">编辑</button> ';
+                    actionHtml += '<a class="btn btn-ghost btn-sm" href="product.html?editId=' + firstChild.id + '&addChild=1">新增子产品</a>';
                 }
                 return '<tr style="background:#F7F9FC;font-weight:600;">' +
                     '<td>' + toggle + nameLink + '</td>' +
@@ -446,6 +476,79 @@
 
         function toggleParentChildren(parentId) {
             _parentCollapsed[parentId] = !_parentCollapsed[parentId];
+            renderTable();
+        }
+
+        var _lpParentId = null;
+
+        function openListParentEditModal(parentId) {
+            var parent = getParentProduct(parentId);
+            if (!parent) { alert('未找到对应母产品'); return; }
+            _lpParentId = parentId;
+            document.getElementById('lpName').value = parent.name || '';
+            document.getElementById('lpManager').value = parent.manager || '';
+            document.getElementById('lpInitialIssueSize').value = parent.initialIssueSize || '';
+            document.getElementById('lpOutstandingShares').value = parent.outstandingShares || 0;
+            document.getElementById('lpStartDate').value = parent.startDate || '';
+            document.getElementById('lpOriginator').value = parent.originator || '';
+            document.getElementById('lpOriginatorCode').value = parent.originatorCode || '';
+            document.getElementById('lpUnderlyingAssetType').value = parent.underlyingAssetType || '';
+            document.getElementById('lpTradeMarket').value = parent.tradeMarket || '中保登';
+            document.getElementById('lpCurrency').value = parent.currency || 'CNY';
+            document.getElementById('lpRemark').value = parent.remark || '';
+            document.getElementById('listParentEditModal').style.display = 'block';
+        }
+
+        function closeListParentEditModal() {
+            document.getElementById('listParentEditModal').style.display = 'none';
+            _lpParentId = null;
+        }
+
+        function saveListParentEdit() {
+            var parent = getParentProduct(_lpParentId);
+            if (!parent) { alert('未找到对应母产品'); return; }
+            var name = document.getElementById('lpName').value.trim();
+            var manager = document.getElementById('lpManager').value.trim();
+            var startDate = document.getElementById('lpStartDate').value;
+            var initialIssueSize = parseFloat(document.getElementById('lpInitialIssueSize').value);
+            var outstandingShares = parseFloat(document.getElementById('lpOutstandingShares').value);
+            if (!name || !manager || !startDate) { alert('请填写母产品名称、管理人和开始日期'); return; }
+            if (isNaN(initialIssueSize) || initialIssueSize <= 0) { alert('初始发行规模必须大于 0'); return; }
+            if (isNaN(outstandingShares) || outstandingShares <= 0) { alert('产品当前存续总份额必须大于 0'); return; }
+            var children = getChildProducts(parent.id);
+            var filled = children.filter(function(c) { return c.totalScale !== null && c.totalScale !== undefined && c.totalScale !== ''; });
+            var scaleSum = filled.reduce(function(sum, c) { return sum + Number(c.totalScale); }, 0);
+            if (scaleSum > initialIssueSize + 0.01) { alert('已填写的子产品投资规模合计不能大于母产品初始发行规模'); return; }
+            if (children.length > 0 && filled.length === children.length && Math.abs(scaleSum - initialIssueSize) > 0.01) {
+                alert('全部子产品填写投资规模时，合计必须等于母产品初始发行规模'); return;
+            }
+            parent.name = name;
+            parent.manager = manager;
+            parent.startDate = startDate;
+            parent.initialIssueSize = initialIssueSize;
+            parent.outstandingShares = outstandingShares;
+            parent.originator = document.getElementById('lpOriginator').value.trim();
+            parent.originatorCode = document.getElementById('lpOriginatorCode').value.trim();
+            parent.underlyingAssetType = document.getElementById('lpUnderlyingAssetType').value.trim();
+            parent.tradeMarket = document.getElementById('lpTradeMarket').value;
+            parent.currency = document.getElementById('lpCurrency').value;
+            parent.remark = document.getElementById('lpRemark').value.trim();
+            parent._version = (parent._version || 0) + 1;
+            children.forEach(function(child) {
+                child.name = parent.name + child.trancheLevel;
+                child.shortName = child.trancheLevel;
+                child.manager = parent.manager;
+                child.startDate = parent.startDate;
+                child.establishDate = parent.startDate;
+                child.originator = parent.originator;
+                child.originatorCode = parent.originatorCode;
+                child.underlyingAssetType = parent.underlyingAssetType;
+                child.tradeMarket = parent.tradeMarket;
+                child.currency = parent.currency;
+                delete child.concentration;
+            });
+            alert('母产品已保存，共用信息已同步至全部子产品');
+            closeListParentEditModal();
             renderTable();
         }
 
@@ -1992,6 +2095,7 @@
 
         window.addEventListener('click', function(event) {
             if (event.target === document.getElementById('batchImportModal')) closeBatchImportModal();
+            if (event.target === document.getElementById('listParentEditModal')) closeListParentEditModal();
         });
     </script>
 </body>
