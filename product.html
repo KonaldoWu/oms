@@ -252,7 +252,7 @@
                     <input type="file" id="batchFileInput" accept=".xlsx">
                     <label for="batchFileInput">选择Excel文件</label>
                     <p>支持 .xlsx 格式，<a href="javascript:void(0)" onclick="downloadTemplate()" style="color:var(--primary);">下载导入模板</a></p>
-                    <p class="form-hint">模板按账套类型分为4个sheet：专户（资管计划）/ 信托计划 / 结构化（保交所）/ 碳金融；结构化 Sheet 每行一个子档，母产品字段在同一母产品的多行中重复填写，系统按“账套类型 + 母产品名称”自动归并</p>
+                    <p class="form-hint">模板按账套类型分为4个sheet：专户（资管计划）/ 信托计划 / 结构化（保交所）/ 碳金融；结构化 Sheet 每行一个子产品，母产品字段在同一母产品的多行中重复填写，系统按“账套类型 + 母产品名称”自动归并</p>
                     <p class="form-hint" style="margin-top:4px;">演示：<a href="javascript:void(0)" onclick="mockBatchFile('fail')" style="color:var(--primary);">模拟含错误文件</a> ｜ <a href="javascript:void(0)" onclick="mockBatchFile('pass')" style="color:var(--primary);">模拟全通过文件</a></p>
                 </div>
                 <div id="batchResult" style="display:none;"></div>
@@ -406,7 +406,7 @@
             function buildParentRow(parent, firstChild) {
                 var stats = getParentStats(parent.id);
                 var collapsed = !!_parentCollapsed[parent.id];
-                var toggle = '<button class="parent-toggle" title="' + (collapsed ? '展开子档' : '收起子档') + '" onclick="toggleParentChildren(\'' + parent.id + '\')">' + (collapsed ? '▸' : '▾') + '</button>';
+                var toggle = '<button class="parent-toggle" title="' + (collapsed ? '展开子产品' : '收起子产品') + '" onclick="toggleParentChildren(\'' + parent.id + '\')">' + (collapsed ? '▸' : '▾') + '</button>';
                 var nameLink = '<a class="product-name-link" href="parent_detail.html?id=' + parent.id + '">' + parent.name + '（母产品）</a>';
                 var actionHtml = '<a class="btn btn-info btn-sm" href="parent_detail.html?id=' + parent.id + '">详情</a> ';
                 if (_perm.canEditProduct && !_perm.isReadOnly) {
@@ -645,8 +645,8 @@
                 document.getElementById('modalTitle').textContent = '编辑子产品（共用信息只读）';
                 document.getElementById('fName').value = parent.name || '';
                 document.getElementById('fInitialIssueSize').value = parent.initialIssueSize || '';
-                var remainingSubscriptionEl = document.getElementById('fRemainingSubscription');
-                if (remainingSubscriptionEl) remainingSubscriptionEl.value = parent.remainingSubscription || 0;
+                var outstandingSharesEl = document.getElementById('fOutstandingShares');
+                if (outstandingSharesEl) outstandingSharesEl.value = parent.outstandingShares || '';
                 document.getElementById('fStructureManager').value = parent.manager || '';
                 document.getElementById('fStartDate').value = parent.startDate || '';
                 document.getElementById('fOriginator').value = parent.originator || '';
@@ -671,7 +671,7 @@
 
         // 子产品编辑：共用信息只在母产品维护，当前页面统一只读，并提供母产品详情跳转
         function lockStructuredSharedInfo(parent) {
-            var sharedFieldIds = ['fName', 'fAccountType', 'fAccountTypeTrigger', 'fProductType', 'fInitialIssueSize', 'fRemainingSubscription',
+            var sharedFieldIds = ['fName', 'fAccountType', 'fAccountTypeTrigger', 'fProductType', 'fInitialIssueSize', 'fOutstandingShares',
                 'fStructureManager', 'fStartDate', 'fOriginator', 'fOriginatorCode', 'fUnderlyingAssetType',
                 'fTradeMarket', 'fCurrency', 'fRemark'];
             sharedFieldIds.forEach(function(id) {
@@ -692,7 +692,7 @@
             var tip = document.createElement('div');
             tip.id = 'structuredSharedInfoTip';
             tip.style.cssText = 'margin:8px 0 12px;padding:10px 12px;background:#FFF7E6;border:1px solid #FFD591;border-radius:6px;font-size:12px;color:#8C5A00;line-height:1.6;';
-            tip.innerHTML = '共用信息（母产品名称、账套类型、产品类型、初始发行规模、剩余可认购额度、管理人、开始日期、原始权益人、基础资产类型、交易市场、币种、备注）由母产品统一维护，当前页面只读。' +
+            tip.innerHTML = '共用信息（母产品名称、账套类型、产品类型、初始发行规模、产品当前存续总份额、管理人、开始日期、原始权益人、基础资产类型、交易市场、币种、备注）由母产品统一维护，当前页面只读。' +
                 '<a href="parent_detail.html?id=' + encodeURIComponent(parent.id) + '" style="color:#3E65FF;margin-left:4px;">前往母产品详情修改 ↗</a>';
             container.parentNode.insertBefore(tip, container);
         }
@@ -710,6 +710,7 @@
 
         function saveStructuredProduct(mode, name, productType, accountType) {
             var initialIssueSize = getElNum('fInitialIssueSize');
+            var outstandingShares = getElNum('fOutstandingShares');
             var manager = getElVal('fStructureManager');
             var startDate = getElVal('fStartDate');
             var originator = getElVal('fOriginator');
@@ -732,6 +733,7 @@
                 accountType = editingParentForShared.accountType;
                 productType = editingProductForShared.productType || productType;
                 initialIssueSize = editingParentForShared.initialIssueSize || 0;
+                outstandingShares = editingParentForShared.outstandingShares || 0;
                 manager = editingParentForShared.manager || '';
                 startDate = editingParentForShared.startDate || '';
                 originator = editingParentForShared.originator || '';
@@ -743,11 +745,16 @@
             }
 
             if (initialIssueSize <= 0) { alert('请填写大于 0 的【初始发行规模】'); return; }
+            if (outstandingShares <= 0) {
+                // 分母默认按初始发行规模 ÷ 面值 100 元/份折算为万份，允许业务手工调整
+                outstandingShares = Math.round((initialIssueSize / 100 / 10000) * 10000) / 10000;
+            }
+            if (outstandingShares <= 0) { alert('请填写大于 0 的【产品当前存续总份额】'); return; }
             if (!manager) { alert('请填写【管理人】'); return; }
             if (!startDate) { alert('请填写【开始日期】'); return; }
 
             var rowEls = document.querySelectorAll('#structuredChildRows .structured-child-row');
-            if (!rowEls.length) { alert('请至少添加一个子档'); return; }
+            if (!rowEls.length) { alert('请至少添加一个子产品'); return; }
             var rows = [];
             var codeMap = {};
             var externalCodeMap = {};
@@ -766,22 +773,22 @@
                 var actualMaturityDate = row.querySelector('.child-maturity').value;
                 var annualYieldText = row.querySelector('.child-yield').value.trim();
                 if (!trancheLevel || !code || !expectedMaturityDate) {
-                    alert('请完整填写第 ' + rowNo + ' 个子档的产品层级、内部编码和预计到期日'); return;
+                    alert('请完整填写第 ' + rowNo + ' 个子产品的产品层级、内部编码和预计到期日'); return;
                 }
                 var totalScale = totalScaleText === '' ? null : parseFloat(totalScaleText);
                 var faceValue = faceValueText === '' ? null : parseFloat(faceValueText);
                 var annualYield = annualYieldText === '' ? null : parseFloat(annualYieldText);
-                if (totalScaleText !== '' && (isNaN(totalScale) || totalScale <= 0)) { alert('第 ' + rowNo + ' 个子档的发行规模填写后必须大于 0'); return; }
-                if (faceValueText !== '' && (isNaN(faceValue) || faceValue <= 0)) { alert('第 ' + rowNo + ' 个子档的面值填写后必须大于 0'); return; }
-                if (annualYieldText !== '' && (isNaN(annualYield) || annualYield < 0)) { alert('第 ' + rowNo + ' 个子档的预期年化收益率必须为大于或等于 0 的数值'); return; }
-                if (creditRating && CREDIT_RATINGS.indexOf(creditRating) === -1) { alert('第 ' + rowNo + ' 个子档的信用评级枚举值不正确'); return; }
-                if (codeMap[code]) { alert('内部编码【' + code + '】重复，请检查第 ' + codeMap[code] + '、' + rowNo + ' 个子档'); return; }
-                if (externalCode && externalCodeMap[externalCode]) { alert('外部编码【' + externalCode + '】重复，请检查第 ' + externalCodeMap[externalCode] + '、' + rowNo + ' 个子档'); return; }
+                if (totalScaleText !== '' && (isNaN(totalScale) || totalScale <= 0)) { alert('第 ' + rowNo + ' 个子产品的投资规模填写后必须大于 0'); return; }
+                if (faceValueText !== '' && (isNaN(faceValue) || faceValue <= 0)) { alert('第 ' + rowNo + ' 个子产品的面值填写后必须大于 0'); return; }
+                if (annualYieldText !== '' && (isNaN(annualYield) || annualYield < 0)) { alert('第 ' + rowNo + ' 个子产品的预期年化收益率必须为大于或等于 0 的数值'); return; }
+                if (creditRating && CREDIT_RATINGS.indexOf(creditRating) === -1) { alert('第 ' + rowNo + ' 个子产品的信用评级枚举值不正确'); return; }
+                if (codeMap[code]) { alert('内部编码【' + code + '】重复，请检查第 ' + codeMap[code] + '、' + rowNo + ' 个子产品'); return; }
+                if (externalCode && externalCodeMap[externalCode]) { alert('外部编码【' + externalCode + '】重复，请检查第 ' + externalCodeMap[externalCode] + '、' + rowNo + ' 个子产品'); return; }
                 if (trancheMap[trancheLevel]) { alert('产品层级【' + trancheLevel + '】重复，请使用优先A级、优先B级等具体层级区分'); return; }
                 var duplicate = PRODUCTS.find(function(x) {
                     return x.id !== childId && (x.hengtaiCode === code || (externalCode && x.externalCode === externalCode));
                 });
-                if (duplicate) { alert('第 ' + rowNo + ' 个子档的内部编码或外部编码已被【' + duplicate.name + '】使用'); return; }
+                if (duplicate) { alert('第 ' + rowNo + ' 个子产品的内部编码或外部编码已被【' + duplicate.name + '】使用'); return; }
                 codeMap[code] = rowNo;
                 if (externalCode) externalCodeMap[externalCode] = rowNo;
                 trancheMap[trancheLevel] = rowNo;
@@ -792,31 +799,22 @@
             var filledScaleRows = rows.filter(function(r) { return r.totalScale !== null; });
             var filledScaleSum = filledScaleRows.reduce(function(sum, r) { return sum + r.totalScale; }, 0);
             if (filledScaleSum > initialIssueSize + 0.01) {
-                alert('已填写的子档发行规模合计不能大于母产品初始发行规模'); return;
+                alert('已填写的子产品投资规模合计不能大于母产品初始发行规模'); return;
             }
             if (filledScaleRows.length === rows.length && Math.abs(filledScaleSum - initialIssueSize) > 0.01) {
-                alert('全部子档填写发行规模时，合计必须等于母产品初始发行规模'); return;
+                alert('全部子产品填写投资规模时，合计必须等于母产品初始发行规模'); return;
             }
 
             var editingProduct = editingId ? PRODUCTS.find(function(x) { return x.id === editingId; }) : null;
             var parent = editingProduct && editingProduct.parentId ? getParentProduct(editingProduct.parentId) : null;
             if (editingId && !parent) { alert('未找到对应母产品，无法保存'); return; }
-            var remainingSubscription = parent ? (parent.remainingSubscription || 0) : 0;
-            var remainingInput = document.getElementById('fRemainingSubscription');
-            if (parent && remainingInput && !isChildEdit) {
-                remainingSubscription = parseFloat(remainingInput.value);
-                if (isNaN(remainingSubscription) || remainingSubscription < 0) { alert('剩余可认购额度必须为大于或等于 0 的数值'); return; }
-            }
-            if (remainingSubscription > initialIssueSize) {
-                alert('剩余可认购额度不能大于初始发行规模'); return;
-            }
             if (!parent) {
                 var maxParentNum = 0;
                 PARENT_PRODUCTS.forEach(function(x) {
                     var n = parseInt(x.id.replace('MP', ''));
                     if (n > maxParentNum) maxParentNum = n;
                 });
-                parent = { id: 'MP' + String(maxParentNum + 1).padStart(3, '0'), remainingSubscription: 0 };
+                parent = { id: 'MP' + String(maxParentNum + 1).padStart(3, '0') };
                 PARENT_PRODUCTS.push(parent);
             }
             // 共用信息只在母产品维护；子产品编辑不覆盖母产品字段
@@ -824,7 +822,7 @@
                 parent.name = name;
                 parent.accountType = accountType;
                 parent.initialIssueSize = initialIssueSize;
-                parent.remainingSubscription = remainingSubscription;
+                parent.outstandingShares = outstandingShares;
                 parent.manager = manager;
                 parent.startDate = startDate;
                 delete parent.expectedMaturityDate;
@@ -1398,15 +1396,15 @@
 
         function removeStructuredChildRow(btn) {
             var row = btn.parentElement.parentElement;
-            if (row.getAttribute('data-child-id')) { alert('已入池子档不可在此删除，仅可编辑或新增子档'); return; }
-            if (document.querySelectorAll('#structuredChildRows .structured-child-row').length <= 1) { alert('请至少保留一个子档'); return; }
+            if (row.getAttribute('data-child-id')) { alert('已入池子产品不可在此删除，仅可编辑或新增子产品'); return; }
+            if (document.querySelectorAll('#structuredChildRows .structured-child-row').length <= 1) { alert('请至少保留一个子产品'); return; }
             row.remove();
             renumberStructuredChildren();
         }
 
         function renumberStructuredChildren() {
             document.querySelectorAll('#structuredChildRows .structured-child-title').forEach(function(el, i) {
-                el.textContent = '子档 ' + (i + 1);
+                el.textContent = '子产品 ' + (i + 1);
             });
         }
 
@@ -1452,7 +1450,7 @@
             } else if (accountType === '结构化（保交所）') {
                 html = '<div class="account-type-fields"><div class="account-type-fields-title">母产品信息（专项计划）</div><div class="grid-3">' +
                     '<div class="form-group"><label>初始发行规模（元） <span class="required-star">*</span></label><input type="number" id="fInitialIssueSize" min="0.01" step="0.01" placeholder="填写母产品发行总规模" required></div>' +
-                    (editingId ? '<div class="form-group"><label>剩余可认购额度（元） <span class="required-star">*</span></label><input type="number" id="fRemainingSubscription" min="0" step="0.01" required></div>' : '') +
+                    '<div class="form-group"><label>产品当前存续总份额（万份） <span class="required-star">*</span></label><input type="number" id="fOutstandingShares" min="0.01" step="0.01" placeholder="默认=初始发行规模÷面值"><div class="form-hint">暂由业务手工维护，后续对接官网/报告自动更新</div></div>' +
                     '<div class="form-group"><label>管理人 <span class="required-star">*</span></label><input type="text" id="fStructureManager" placeholder="管理机构标准名称" required></div>' +
                     '<div class="form-group"><label>开始日期 <span class="required-star">*</span></label><input type="date" id="fStartDate" required><div class="form-hint">即起息日</div></div>' +
                     '<div class="form-group"><label>原始权益人</label><input type="text" id="fOriginator"></div>' +
@@ -1460,10 +1458,10 @@
                     comboField({ id: 'fUnderlyingAssetType', label: '基础资产类型', placeholder: '可编辑下拉，支持搜索', items: UNDERLYING_ASSET_TYPES, allowCustom: true, manageable: true, storageKey: 'oms_underlying_asset_types', hint: '支持新增、重命名和删除选项' }) +
                     '<div class="form-group"><label>交易市场</label><select id="fTradeMarket"><option value="中保登" selected>中保登</option><option value="上交所">上交所</option><option value="深交所">深交所</option><option value="银行间">银行间</option><option value="无场所">无场所</option></select></div>' +
                     '<div class="form-group"><label>币种</label><select id="fCurrency"><option value="CNY" selected>人民币</option></select></div>' +
-                    '</div><div class="form-hint" style="margin:8px 0 12px;">母产品不设置预计到期日、实际到期日；剩余可认购额度由业务在入池后手工维护，集中度由系统自动计算。</div>' +
-                    '<div class="account-type-fields-title">子档信息</div><div id="structuredChildRows"></div>' +
+                    '</div><div class="form-hint" style="margin:8px 0 12px;">母产品不设置预计到期日、实际到期日；产品当前存续总份额暂由业务手工维护，后续对接官网/报告自动更新；集中度按“本行持有份额 ÷ 产品当前存续总份额”计算。</div>' +
+                    '<div class="account-type-fields-title">子产品信息</div><div id="structuredChildRows"></div>' +
                     '<datalist id="structuredTrancheOptions"><option value="优先A级"></option><option value="优先B级"></option><option value="优先级"></option><option value="夹层"></option><option value="次级"></option></datalist>' +
-                    '<button type="button" class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="addStructuredChildRow()">+ 添加子档</button></div>';
+                    '<button type="button" class="btn btn-ghost btn-sm" style="margin-top:10px;" onclick="addStructuredChildRow()">+ 添加子产品</button></div>';
             } else if (accountType === '碳金融') {
                 html = '<div class="account-type-fields"><div class="account-type-fields-title">碳金融专属信息</div><div class="grid-3">' +
                     comboField({ id: 'fRegionalMarket', label: '交易所', required: true, placeholder: '可编辑下拉，初始为空', allowCustom: true, manageable: true, storageKey: 'oms_regional_markets', hint: '支持新增/重命名/删除选项，选项保存在本机浏览器' }) +
@@ -1851,7 +1849,7 @@
                     if (!r.expireDate) errors.push({ sheet: sheetName, row: r.row, reason: '预期到期日为空（必填字段缺失）' });
                     validatePartyField(r.counterparty, r.counterpartyCode, '交易对手方', sheetName, r.row, errors);
                 }
-                // 通用业务校验：日期逻辑 / 收益率范围 / 产品名称重复（同一结构化母产品的子档除外）
+                // 通用业务校验：日期逻辑 / 收益率范围 / 产品名称重复（同一结构化母产品的子产品除外）
                 if (r.startDate && (r.expireDate || r.actualMaturityDate)) {
                     var endDate = r.expireDate || r.actualMaturityDate;
                     if (endDate <= r.startDate) errors.push({ sheet: sheetName, row: r.row, reason: '【到期日】应晚于【开始日期】' });

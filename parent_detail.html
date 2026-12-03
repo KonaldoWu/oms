@@ -6,7 +6,7 @@
     <title>委外投资业务一体化订单管理平台 - 母产品详情</title>
     <link rel="stylesheet" href="css/style.css">
     <style>
-        .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
         .summary-card { background: #F7F9FC; border: 1px solid var(--border-light); border-radius: var(--radius); padding: 12px; }
         .summary-card.primary { background: #EEF3FF; border-color: #C9D6FF; }
         .summary-label { font-size: var(--font-size-xs); color: var(--text-muted); margin-bottom: 6px; }
@@ -57,10 +57,10 @@
                     <div class="detail-section">
                         <div class="detail-section-title">当前集中度与持仓汇总</div>
                         <div class="summary-grid" id="summaryGrid"></div>
-                        <div style="font-size:var(--font-size-sm);font-weight:600;margin:16px 0 10px;">子档列表</div>
+                        <div style="font-size:var(--font-size-sm);font-weight:600;margin:16px 0 10px;">子产品列表</div>
                         <div class="table-container">
                             <table class="data-table">
-                                <thead><tr><th>产品层级</th><th>子档名称</th><th>内部编码</th><th>外部编码</th><th>发行规模</th><th>信用评级</th><th>预计到期日</th><th>实际到期日</th><th>预期年化收益率</th><th>当前持仓</th><th>投资状态</th><th>操作</th></tr></thead>
+                                <thead><tr><th>产品层级</th><th>子产品名称</th><th>内部编码</th><th>外部编码</th><th>投资规模</th><th>信用评级</th><th>预计到期日</th><th>实际到期日</th><th>预期年化收益率</th><th>当前持仓</th><th>投资状态</th><th>操作</th></tr></thead>
                                 <tbody id="childrenTableBody"></tbody>
                             </table>
                         </div>
@@ -107,7 +107,7 @@
                     <div class="form-group"><label>母产品名称 <span style="color:red;">*</span></label><input type="text" id="eParentName"></div>
                     <div class="form-group"><label>管理人 <span style="color:red;">*</span></label><input type="text" id="eParentManager"></div>
                     <div class="form-group"><label>初始发行规模（元） <span style="color:red;">*</span></label><input type="number" id="eParentInitialIssueSize" min="0.01" step="0.01"></div>
-                    <div class="form-group"><label>剩余可认购额度（元） <span style="color:red;">*</span></label><input type="number" id="eParentRemainingSubscription" min="0" step="0.01"></div>
+                    <div class="form-group"><label>产品当前存续总份额（万份） <span style="color:red;">*</span></label><input type="number" id="eParentOutstandingShares" min="0.01" step="0.01"><div class="form-hint">暂由业务手工维护，后续对接官网/报告自动更新</div></div>
                     <div class="form-group"><label>开始日期 <span style="color:red;">*</span></label><input type="date" id="eParentStartDate"></div>
                     <div class="form-group"><label>原始权益人</label><input type="text" id="eParentOriginator"></div>
                     <div class="form-group"><label>权益人代码</label><input type="text" id="eParentOriginatorCode"></div>
@@ -116,7 +116,7 @@
                     <div class="form-group"><label>币种</label><select id="eParentCurrency"><option value="CNY">人民币</option></select></div>
                     <div class="form-group" style="grid-column:1/-1;"><label>备注</label><input type="text" id="eParentRemark" maxlength="200"></div>
                 </div>
-                <div class="form-hint" style="margin-top:10px;">当前集中度不允许人工编辑；保存后自动按最新持仓和剩余可认购额度重新计算。</div>
+                <div class="form-hint" style="margin-top:10px;">当前集中度不允许人工编辑；保存后按“我方持有份额合计 ÷ 产品当前存续总份额”自动重算。</div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-ghost" onclick="closeParentEditModal()">取消</button>
@@ -157,10 +157,10 @@
         function renderHeader() {
             document.getElementById('pageTitle').textContent = currentParent.name;
             document.getElementById('pageSubtitle').textContent = '非标准资产支持证券 · ' + (currentParent.accountType || '-');
-            document.getElementById('childCountBadge').innerHTML = '<span class="type-badge type-plan-notice">共 ' + currentChildren.length + ' 个子档</span>';
+            document.getElementById('childCountBadge').innerHTML = '<span class="type-badge type-plan-notice">共 ' + currentChildren.length + ' 个子产品</span>';
             var actions = '';
             if (canEditParent) {
-                actions += '<button class="btn btn-ghost" onclick="addChild()">新增子档</button>';
+                actions += '<button class="btn btn-ghost" onclick="addChild()">新增子产品</button>';
                 actions += '<button class="btn btn-primary" onclick="openParentEditModal()">编辑母产品</button>';
             }
             document.getElementById('detailActions').innerHTML = actions;
@@ -169,7 +169,7 @@
         function renderBasic() {
             var fields = [
                 ['初始发行规模', money(currentParent.initialIssueSize)],
-                ['剩余可认购额度', money(currentParent.remainingSubscription)],
+                ['产品当前存续总份额', formatShares(statsForBasic().outstandingShares)],
                 ['原始权益人', currentParent.originator],
                 ['管理人', currentParent.manager],
                 ['开始日期（起息日）', currentParent.startDate],
@@ -181,13 +181,18 @@
             document.getElementById('basicGrid').innerHTML = fields.map(function(f) { return infoItem(f[0], f[1]); }).join('');
         }
 
+        function statsForBasic() {
+            return getParentStats(currentParent.id) || {};
+        }
+
         function renderSummary() {
             var stats = getParentStats(currentParent.id);
             var cards = [
                 ['初始发行规模', money(currentParent.initialIssueSize), ''],
-                ['剩余可认购额度', money(currentParent.remainingSubscription), ''],
-                ['我方各档持仓合计', money(stats.holdAmount), ''],
-                ['当前集中度', stats.concentrationText, 'primary']
+                ['产品当前存续总份额', formatShares(stats.outstandingShares), ''],
+                ['我方持有份额合计', formatShares(stats.holdShares), ''],
+                ['当前集中度', stats.concentrationText, 'primary'],
+                ['我方持仓金额合计', money(stats.holdAmount), '']
             ];
             document.getElementById('summaryGrid').innerHTML = cards.map(function(c) {
                 return '<div class="summary-card ' + c[2] + '"><div class="summary-label">' + esc(c[0]) + '</div><div class="summary-value">' + esc(c[1]) + '</div></div>';
@@ -197,7 +202,7 @@
         function renderChildren() {
             var body = document.getElementById('childrenTableBody');
             if (!currentChildren.length) {
-                body.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--text-muted);padding:24px;">暂无子档</td></tr>';
+                body.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--text-muted);padding:24px;">暂无子产品</td></tr>';
                 return;
             }
             body.innerHTML = currentChildren.map(function(p) {
@@ -250,23 +255,23 @@
                     if (plan.parentId) return plan.parentId === currentParent.id;
                     return (plan.products || []).some(function(id) { return childIds.indexOf(id) >= 0; });
                 });
-                html = businessTable(['计划书编号', '计划书名称', '涉及子档', '投资方向', '总额度', '计划集中度', '状态', '提交时间', '操作'], plans.map(function(plan) {
+                html = businessTable(['计划书编号', '计划书名称', '涉及子产品', '投资方向', '总额度', '状态', '提交时间', '操作'], plans.map(function(plan) {
                     var details = (plan.productDetails || []).filter(function(d) { return childIds.indexOf(d.id) >= 0; });
                     var levels = details.map(function(d) { var p = PRODUCTS.find(function(x) { return x.id === d.id; }); return p ? p.trancheLevel : d.id; }).join('、');
                     var directions = details.map(function(d) { return d.direction; }).filter(Boolean).filter(function(v, i, arr) { return arr.indexOf(v) === i; }).join('/');
-                    return '<tr><td class="text-mono">' + esc(plan.id) + '</td><td>' + esc(plan.name) + '</td><td>' + esc(levels) + '</td><td>' + esc(directions) + '</td><td class="text-mono">' + esc(money(plan.totalAmount)) + '</td><td class="text-mono">' + esc(plan.planConcentrationText || '—') + '</td><td>' + statusBadge(plan.status) + '</td><td>' + esc(plan.submitTime || plan.createTime) + '</td><td><a class="btn btn-info btn-sm" href="trade.html?planId=' + plan.id + '">查看</a></td></tr>';
+                    return '<tr><td class="text-mono">' + esc(plan.id) + '</td><td>' + esc(plan.name) + '</td><td>' + esc(levels) + '</td><td>' + esc(directions) + '</td><td class="text-mono">' + esc(money(plan.totalAmount)) + '</td><td>' + statusBadge(plan.status) + '</td><td>' + esc(plan.submitTime || plan.createTime) + '</td><td><a class="btn btn-info btn-sm" href="trade.html?planId=' + plan.id + '">查看</a></td></tr>';
                 }));
             } else if (currentBusinessTab === 'trades') {
                 var trades = TRADES.filter(function(t) { return childIds.indexOf(t.productId) >= 0; });
-                html = businessTable(['交易编号', '子档', '交易类型', '申报金额', '成交金额', '状态', '创建时间', '操作'], trades.map(function(t) {
+                html = businessTable(['交易编号', '子产品', '交易类型', '申报金额', '成交金额', '状态', '创建时间', '操作'], trades.map(function(t) {
                     var p = PRODUCTS.find(function(x) { return x.id === t.productId; });
                     return '<tr><td class="text-mono">' + esc(t.id) + '</td><td>' + esc(p ? p.trancheLevel : t.productName) + '</td><td>' + esc(t.type) + '</td><td class="text-mono">' + esc(money(t.applyAmount)) + '</td><td class="text-mono">' + esc(money(t.actualDealAmount || t.dealAmount)) + '</td><td>' + statusBadge(t.status) + '</td><td>' + esc(t.createTime) + '</td><td><a class="btn btn-info btn-sm" href="trade.html?tradeId=' + t.id + '">查看</a></td></tr>';
                 }));
             } else {
                 var dividends = DIVIDENDS.filter(function(d) { return childIds.indexOf(d.productId) >= 0; });
-                html = businessTable(['流程编号', '子档', '兑付日期', '兑付本金', '兑付利息', '状态', '确认时间', '操作'], dividends.map(function(d) {
+                html = businessTable(['流程编号', '子产品', '兑付日期', '兑付本金', '兑付利息', '状态', '确认时间', '操作'], dividends.map(function(d) {
                     var p = PRODUCTS.find(function(x) { return x.id === d.productId; });
-                    return '<tr><td class="text-mono">' + esc(d.id) + '</td><td>' + esc(p ? p.trancheLevel : d.productName) + '</td><td>' + esc(d.divDate) + '</td><td class="text-mono">' + esc(money(d.payPrincipal)) + '</td><td class="text-mono">' + esc(money(d.payInterest)) + '</td><td>' + statusBadge(d.status) + '</td><td>' + esc(d.traderConfirmTime) + '</td><td><a class="btn btn-info btn-sm" href="product_detail.html?id=' + d.productId + '">查看子档</a></td></tr>';
+                    return '<tr><td class="text-mono">' + esc(d.id) + '</td><td>' + esc(p ? p.trancheLevel : d.productName) + '</td><td>' + esc(d.divDate) + '</td><td class="text-mono">' + esc(money(d.payPrincipal)) + '</td><td class="text-mono">' + esc(money(d.payInterest)) + '</td><td>' + statusBadge(d.status) + '</td><td>' + esc(d.traderConfirmTime) + '</td><td><a class="btn btn-info btn-sm" href="product_detail.html?id=' + d.productId + '">查看子产品</a></td></tr>';
                 }));
             }
             document.getElementById('businessTable').innerHTML = html;
@@ -294,7 +299,7 @@
         }
 
         function addChild() {
-            if (!currentChildren.length) { alert('当前母产品暂无子档，请先通过产品入池建立子档'); return; }
+            if (!currentChildren.length) { alert('当前母产品暂无子产品，请先通过产品入池建立子产品'); return; }
             location.href = 'product.html?editId=' + currentChildren[0].id + '&addChild=1';
         }
 
@@ -302,7 +307,7 @@
             document.getElementById('eParentName').value = currentParent.name || '';
             document.getElementById('eParentManager').value = currentParent.manager || '';
             document.getElementById('eParentInitialIssueSize').value = currentParent.initialIssueSize || '';
-            document.getElementById('eParentRemainingSubscription').value = currentParent.remainingSubscription || 0;
+            document.getElementById('eParentOutstandingShares').value = currentParent.outstandingShares || 0;
             document.getElementById('eParentStartDate').value = currentParent.startDate || '';
             document.getElementById('eParentOriginator').value = currentParent.originator || '';
             document.getElementById('eParentOriginatorCode').value = currentParent.originatorCode || '';
@@ -315,6 +320,7 @@
         function closeParentEditModal() { document.getElementById('parentEditModal').style.display = 'none'; }
 
         function logValue(label, value) {
+            if (label.indexOf('份额') >= 0) return formatShares(value);
             if (label.indexOf('规模') >= 0 || label.indexOf('额度') >= 0) return money(value);
             return value === null || value === undefined || value === '' ? '-' : String(value);
         }
@@ -324,23 +330,22 @@
             var manager = document.getElementById('eParentManager').value.trim();
             var startDate = document.getElementById('eParentStartDate').value;
             var initialIssueSize = parseFloat(document.getElementById('eParentInitialIssueSize').value);
-            var remainingSubscription = parseFloat(document.getElementById('eParentRemainingSubscription').value);
+            var outstandingShares = parseFloat(document.getElementById('eParentOutstandingShares').value);
             if (!name || !manager || !startDate) { alert('请填写母产品名称、管理人和开始日期'); return; }
             if (isNaN(initialIssueSize) || initialIssueSize <= 0) { alert('初始发行规模必须大于 0'); return; }
-            if (isNaN(remainingSubscription) || remainingSubscription < 0) { alert('剩余可认购额度必须为大于或等于 0 的数值'); return; }
-            if (remainingSubscription > initialIssueSize) { alert('剩余可认购额度不能大于初始发行规模'); return; }
+            if (isNaN(outstandingShares) || outstandingShares <= 0) { alert('产品当前存续总份额必须大于 0'); return; }
             var filled = currentChildren.filter(function(c) { return c.totalScale !== null && c.totalScale !== undefined && c.totalScale !== ''; });
             var scaleSum = filled.reduce(function(sum, c) { return sum + Number(c.totalScale); }, 0);
-            if (scaleSum > initialIssueSize + 0.01) { alert('已填写的子档发行规模合计不能大于母产品初始发行规模'); return; }
+            if (scaleSum > initialIssueSize + 0.01) { alert('已填写的子产品投资规模合计不能大于母产品初始发行规模'); return; }
             if (currentChildren.length > 0 && filled.length === currentChildren.length && Math.abs(scaleSum - initialIssueSize) > 0.01) {
-                alert('全部子档填写发行规模时，合计必须等于母产品初始发行规模'); return;
+                alert('全部子产品填写投资规模时，合计必须等于母产品初始发行规模'); return;
             }
             var values = {
                 name: name,
                 manager: manager,
                 startDate: startDate,
                 initialIssueSize: initialIssueSize,
-                remainingSubscription: remainingSubscription,
+                outstandingShares: outstandingShares,
                 originator: document.getElementById('eParentOriginator').value.trim(),
                 originatorCode: document.getElementById('eParentOriginatorCode').value.trim(),
                 underlyingAssetType: document.getElementById('eParentUnderlyingAssetType').value.trim(),
@@ -348,7 +353,7 @@
                 currency: document.getElementById('eParentCurrency').value,
                 remark: document.getElementById('eParentRemark').value.trim()
             };
-            var labels = { name: '母产品名称', manager: '管理人', startDate: '开始日期', initialIssueSize: '初始发行规模', remainingSubscription: '剩余可认购额度', originator: '原始权益人', originatorCode: '权益人代码', underlyingAssetType: '基础资产类型', tradeMarket: '交易市场', currency: '币种', remark: '备注' };
+            var labels = { name: '母产品名称', manager: '管理人', startDate: '开始日期', initialIssueSize: '初始发行规模', outstandingShares: '产品当前存续总份额', originator: '原始权益人', originatorCode: '权益人代码', underlyingAssetType: '基础资产类型', tradeMarket: '交易市场', currency: '币种', remark: '备注' };
             var time = nowText();
             Object.keys(values).forEach(function(key) {
                 var before = currentParent[key];
@@ -374,7 +379,7 @@
             });
             closeParentEditModal();
             renderAll();
-            alert('母产品已保存，共用信息已同步至全部子档');
+            alert('母产品已保存，共用信息已同步至全部子产品');
         }
 
         (function init() {

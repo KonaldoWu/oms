@@ -178,7 +178,6 @@ function _adRenderApprovalDetail(a) {
             body += '<div class="detail-info-item"><div class="info-label">总额度</div><div class="info-value">' + _adFmtPM(plan.totalAmount) + ' 元</div></div>';
             body += '<div class="detail-info-item"><div class="info-label">母产品</div><div class="info-value">' + (planParent ? planParent.name : '—') + '</div></div>';
             body += '<div class="detail-info-item"><div class="info-label">当前集中度</div><div class="info-value">' + (planParentStats ? planParentStats.concentrationText : '—') + '</div></div>';
-            body += '<div class="detail-info-item"><div class="info-label">计划集中度</div><div class="info-value">' + (plan.planConcentrationText || '—') + '</div></div>';
             planDetails.forEach(function(d) {
                 var product = PRODUCTS.find(function(p) { return p.id === d.id; });
                 var productName = getProductDisplayName(product) || (product ? (product.shortName || product.name) : d.id);
@@ -259,13 +258,15 @@ function _adBuildDividendApproval(d) {
     } else if (d.status === '已驳回') {
         steps.push({ title: '交易员确认', user: d.traderConfirmUser, time: d.traderConfirmTime, status: '已完成', result: '驳回', reason: d.traderRemark });
     }
+    var prod = d.productId ? PRODUCTS.find(function(p) { return p.id === d.productId; }) : null;
+    var displayName = prod ? getProductDisplayName(prod) : d.productName;
     return {
         id: d.id,
         type: '兑息兑付确认',
         object: d.id,
-        objectName: d.productName
-            ? d.productName + ' - 本金 ¥' + _adFmtPM(d.payPrincipal) + ' / 利息 ¥' + _adFmtPM(d.payInterest)
-            : (d.source || '兑息兑付') + ' ¥' + _adFmtPM(d.arrivalAmount) + '（待关联产品）',
+        objectName: displayName
+            ? displayName + ' - 本金 ¥' + _adFmtPM(d.payPrincipal) + ' / 利息 ¥' + _adFmtPM(d.payInterest)
+            : (d.subject || d.source || '兑息兑付') + ' ¥' + _adFmtPM(d.arrivalAmount) + '（待关联产品）',
         applicant: d.initiator,
         applyTime: d.createTime,
         status: d.status === '待交易员确认' ? '审批中' : d.status === '已完成' ? '已通过' : '已驳回',
@@ -379,7 +380,8 @@ function _adRenderDividendDetail(a) {
         // 参考条（系统算，只读）：当前持仓本金 + 每百元应计本金/利息
         body += '<div style="grid-column:1/-1;background:var(--info-bg);border:1px solid #BFDBFE;border-radius:var(--radius);padding:8px 12px;font-size:var(--font-size-xs);color:var(--primary-active);line-height:1.9;">'
             + '当前持仓本金：<b id="adDvHoldPrincipalShow">-</b> 元　｜　每百元应计本金：<b id="adDvPer100Principal">-</b> 元　｜　每百元应计利息：<b id="adDvPer100Interest">-</b> 元'
-            + '<br><span style="color:var(--text-muted);">每百元应计 = 兑付金额 ÷ 当前持仓本金 × 100（随填写实时计算，供核对兑付公告）</span></div>';
+            + '<br>当前集中度 → 预计兑付后集中度（参考）：<b id="adDvConcentrationRef">-</b>'
+            + '<br><span style="color:var(--text-muted);">每百元应计 = 兑付金额 ÷ 当前持仓本金 × 100（随填写实时计算，供核对兑付公告）；纯利息不改变集中度</span></div>';
         body += '</div>';
         body += '<div class="form-group"><label style="' + _labelStyle + '">确认备注 / 驳回原因</label><textarea id="adDivTraderRemark" rows="2" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);font-size:var(--font-size-sm);resize:vertical;" placeholder="选填；确认时作为备注，驳回时作为驳回原因"></textarea></div>';
         body += '<input type="hidden" id="adDivRejectReason" value="">';
@@ -498,6 +500,28 @@ function updateAdDvCheckTip() {
         if (holdEl) holdEl.textContent = _adFmtPM(holdAmount);
         if (p100P) p100P.textContent = holdAmount > 0 ? _adFmtPM(Math.round(payP / holdAmount * 100 * 10000) / 10000) : '-';
         if (p100I) p100I.textContent = holdAmount > 0 ? _adFmtPM(Math.round(payI / holdAmount * 100 * 10000) / 10000) : '-';
+    }
+    // 当前集中度 → 预计兑付后集中度（参考）：部分兑付不改变份额；整档全额兑付时分子分母同步扣减
+    var concEl = document.getElementById('adDvConcentrationRef');
+    if (concEl) {
+        var concProd = prod;
+        var concParent = concProd && concProd.parentId ? getParentProduct(concProd.parentId) : null;
+        var concStats = concParent ? getParentStats(concParent.id) : null;
+        if (concParent && concStats && (concParent.outstandingShares || 0) > 0) {
+            var childShares = getProductHoldShares(concProd);
+            var isFullRedeem = payP > 0 && payP >= (concProd.holdAmount || 0) - 0.01;
+            if (isFullRedeem) {
+                var trancheShares = (concProd.totalScale || 0) / (concProd.faceValue || 100) / 10000;
+                var afterHold = Math.max(concStats.holdShares - childShares, 0);
+                var afterOutstanding = Math.max((concParent.outstandingShares || 0) - trancheShares, 0);
+                var afterText = afterOutstanding > 0 ? (afterHold / afterOutstanding * 100).toFixed(2) + '%' : '0.00%';
+                concEl.textContent = concStats.concentrationText + ' → ' + afterText;
+            } else {
+                concEl.textContent = concStats.concentrationText + ' → ' + concStats.concentrationText + '（部分兑付不改变份额）';
+            }
+        } else {
+            concEl.textContent = '—';
+        }
     }
     // 对账结果：本息合计须等于到账金额，不等则实时提示（未选产品也照常提示）
     var tip = document.getElementById('adDvReconTip');

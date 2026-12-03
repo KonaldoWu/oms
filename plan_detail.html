@@ -234,8 +234,7 @@
                 var parentStats = getParentStats(plan.parentId);
                 rows.push([
                     { l: '母产品名称', v: parent ? parent.name : '-' },
-                    { l: '当前集中度', v: parentStats ? parentStats.concentrationText : '—' },
-                    { l: '计划集中度', v: plan.planConcentrationText || '—' }
+                    { l: '当前集中度', v: parentStats ? parentStats.concentrationText : '—' }
                 ]);
             }
             rows.push(

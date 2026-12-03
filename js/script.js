@@ -109,10 +109,10 @@ var PRODUCTS = [
 ];
 
 // ===== 母产品（结构化 ABS 专项计划）与子档（优先/夹层/次级） =====
-// 母产品字段：初始发行规模（入池一次性填写）、剩余可认购额度（业务维护）、公共基础信息；
+// 母产品字段：初始发行规模（入池一次性填写）、产品当前存续总份额（业务维护）、公共基础信息；
 // 子档仍保存交易、持仓、兑付、评级、收益率等档位级信息。
 var PARENT_PRODUCTS = [
-    { id: 'MP001', name: '演示-景明普惠金融2号资产支持计划', accountType: 'XIR_创新金融部_中保登', initialIssueSize: 10000000000, remainingSubscription: 4000000000, originator: '远东国际融资租赁有限公司', underlyingAssetType: '融资租赁债权', manager: '华泰证券资产管理有限公司', startDate: '2025-09-10', tradeMarket: '中保登', currency: 'CNY', remark: '集中度 = 我方各档持仓合计 ÷ 剩余可认购额度' }
+    { id: 'MP001', name: '演示-景明普惠金融2号资产支持计划', accountType: 'XIR_创新金融部_中保登', initialIssueSize: 10000000000, outstandingShares: 10000, faceValue: 100, originator: '远东国际融资租赁有限公司', underlyingAssetType: '融资租赁债权', manager: '华泰证券资产管理有限公司', startDate: '2025-09-10', tradeMarket: '中保登', currency: 'CNY', remark: '集中度 = 本行持有份额 ÷ 产品当前存续总份额（分母由业务手工维护，后续自动更新）' }
 ];
 function getParentProduct(parentId) {
     return PARENT_PRODUCTS.find(function(p) { return p.id === parentId; }) || null;
@@ -120,20 +120,37 @@ function getParentProduct(parentId) {
 function getChildProducts(parentId) {
     return PRODUCTS.filter(function(p) { return p.parentId === parentId; });
 }
+
+// 本行持有份额（万份）：优先取手工份额，否则按持仓金额 ÷ 面值折算
+function getProductHoldShares(product) {
+    if (!product) return 0;
+    if (product.holdShares !== null && product.holdShares !== undefined && product.holdShares !== '') return Number(product.holdShares) || 0;
+    var face = Number(product.faceValue) || 100;
+    return (Number(product.holdAmount) || 0) / face / 10000;
+}
+
+function getParentFaceValue(parentId) {
+    var parent = getParentProduct(parentId);
+    if (parent && Number(parent.faceValue) > 0) return Number(parent.faceValue);
+    var child = getChildProducts(parentId).find(function(c) { return Number(c.faceValue) > 0; });
+    return child ? Number(child.faceValue) : 100;
+}
+
 function getParentStats(parentId) {
     var parent = getParentProduct(parentId);
     if (!parent) return null;
     var children = getChildProducts(parentId);
-    var stats = { holdAmount: 0, planAmount: 0, usedAmount: 0, totalPrincipal: 0, totalInterest: 0, concentration: null, concentrationText: '—' };
+    var stats = { holdAmount: 0, holdShares: 0, outstandingShares: parent.outstandingShares || 0, faceValue: getParentFaceValue(parentId), planAmount: 0, usedAmount: 0, totalPrincipal: 0, totalInterest: 0, concentration: null, concentrationText: '—' };
     children.forEach(function(c) {
         stats.holdAmount += c.holdAmount || 0;
+        stats.holdShares += getProductHoldShares(c);
         stats.planAmount += c.planAmount || 0;
         stats.usedAmount += c.usedAmount || 0;
         stats.totalPrincipal += c.totalPrincipal || 0;
         stats.totalInterest += c.totalInterest || 0;
     });
-    if ((parent.remainingSubscription || 0) > 0) {
-        stats.concentration = stats.holdAmount / parent.remainingSubscription * 100;
+    if ((parent.outstandingShares || 0) > 0) {
+        stats.concentration = stats.holdShares / parent.outstandingShares * 100;
         stats.concentrationText = stats.concentration.toFixed(2) + '%';
     }
     return stats;
@@ -147,21 +164,8 @@ function getProductDisplayName(product) {
     return parent.name + ' / ' + (product.trancheLevel || product.shortName || '-') + ' / ' + (product.hengtaiCode || '-');
 }
 
-// 计划集中度按计划申购完成后的口径计算；当前集中度仍只随实际持仓和剩余额度变化
-function calcPlanConcentration(parentId, subscribeAmount) {
-    var parent = getParentProduct(parentId);
-    var stats = getParentStats(parentId);
-    var result = { concentration: null, concentrationText: '—' };
-    if (!parent || !stats || (parent.remainingSubscription || 0) <= 0) return result;
-    var amount = Number(subscribeAmount);
-    if (isNaN(amount) || amount < 0) amount = 0;
-    result.concentration = (stats.holdAmount + amount) / parent.remainingSubscription * 100;
-    result.concentrationText = result.concentration.toFixed(2) + '%';
-    return result;
-}
-
-// 单据提交时记录母产品规模、额度、持仓和当前集中度；计划书还记录计划集中度
-function getParentSubmitData(product, planSubscribeAmount) {
+// 单据提交时记录产品当前存续总份额、我方持有份额和当前集中度
+function getParentSubmitData(product) {
     if (!product || !product.parentId) return null;
     var parent = getParentProduct(product.parentId);
     var stats = getParentStats(product.parentId);
@@ -172,17 +176,13 @@ function getParentSubmitData(product, planSubscribeAmount) {
         parentId: parent.id,
         parentName: parent.name,
         initialIssueSize: parent.initialIssueSize || 0,
-        remainingSubscription: parent.remainingSubscription || 0,
+        outstandingShares: parent.outstandingShares || 0,
         holdAmount: stats.holdAmount,
+        holdShares: stats.holdShares,
         concentration: stats.concentration,
         concentrationText: stats.concentrationText,
         recordTime: recordTime
     };
-    if (planSubscribeAmount !== undefined && planSubscribeAmount !== null) {
-        var planned = calcPlanConcentration(product.parentId, planSubscribeAmount);
-        data.planConcentration = planned.concentration;
-        data.planConcentrationText = planned.concentrationText;
-    }
     return data;
 }
 
@@ -245,7 +245,9 @@ var COUNTERPARTIES = [
 var PLANS = [
     { id: 'TP20260301001', name: '2026年Q1演示-在投-专户投资计划', dept: '创新金融业务总部', group: '专户投资组', trader: '李华', totalAmount: 20000000, usedAmount: 15000000, status: '已通过', creator: '张明', createTime: '2026-03-01 09:30', submitTime: '2026-03-01 09:30', file: '演示-在投-专户投资计划书.docx', products: ['P001'], productDetails: [{ id: 'P001', amount: 20000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '1年' }], remark: '场景：已通过+可发起交易' },
     { id: 'TP20260425001', name: '2026年4月信托固收投资计划', dept: 'FICC固定收益业务总部', group: '理财投资组', trader: '赵丽', totalAmount: 8000000, usedAmount: 6000000, status: '已通过', creator: '王强', createTime: '2026-04-25 11:00', submitTime: '2026-04-25 11:00', file: '信托固收投资计划书.docx', products: ['P002'], productDetails: [{ id: 'P002', amount: 8000000, direction: '申购', operationMode: '开放式', investMode: '代销', holdPeriod: '6个月' }], remark: '场景：已通过+信托产品' },
-    { id: 'TP20260515001', name: '2026年5月ABS专项投资计划', parentId: 'MP001', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 15000000, subscribeAmount: 15000000, usedAmount: 8000000, planConcentration: 0.616, planConcentrationText: '0.62%', status: '待审批', creator: '张明', createTime: '2026-05-15 09:30', submitTime: '2026-05-15 09:30', file: 'ABS专项投资计划书.docx', products: ['P003', 'P007'], productDetails: [{ id: 'P003', amount: 10000000, usedAmount: 8000000, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }, { id: 'P007', amount: 5000000, usedAmount: 0, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }], remark: '场景：母产品整体申请，优先A级与次级分别控制额度' },
+    { id: 'TP20260515001', name: '2026年5月ABS专项投资计划', parentId: 'MP001', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 15000000, subscribeAmount: 15000000, usedAmount: 8000000, status: '待审批', creator: '张明', createTime: '2026-05-15 09:30', submitTime: '2026-05-15 09:30', file: 'ABS专项投资计划书.docx', products: ['P003', 'P007'], productDetails: [{ id: 'P003', amount: 10000000, usedAmount: 8000000, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }, { id: 'P007', amount: 5000000, usedAmount: 0, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }], remark: '场景：母产品整体申请，优先A级与次级分别控制额度' },
+    // 演示用：结构化母子产品已通过计划，支撑 ABS 子产品申购/赎回审批中心样例
+    { id: 'TP20260915001', name: '2026年9月ABS母子产品投资计划', parentId: 'MP001', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 15000000, subscribeAmount: 15000000, usedAmount: 8000000, status: '已通过', creator: '张明', createTime: '2026-09-15 09:00', submitTime: '2026-09-15 09:30', file: 'ABS母子产品投资计划书.docx', products: ['P003', 'P007'], productDetails: [{ id: 'P003', amount: 10000000, usedAmount: 8000000, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }, { id: 'P007', amount: 5000000, usedAmount: 0, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }], remark: '场景：结构化母子产品已通过计划，可发起 ABS 子产品申购/赎回' },
     { id: 'TP20260518001', name: '2026年5月FICC固收投资计划', dept: 'FICC固定收益业务总部', group: '理财投资组', trader: '赵丽', totalAmount: 25000000, usedAmount: 0, status: '已驳回', creator: '王强', createTime: '2026-05-18 10:00', submitTime: '', file: 'FICC固收投资计划书.pdf', products: ['P002'], productDetails: [{ id: 'P002', amount: 25000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '1年' }], remark: '场景：已驳回' },
     { id: 'TP20260520001', name: '2026年5月碳金融投资计划', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 5000000, usedAmount: 0, status: '已终止', creator: '张明', createTime: '2026-05-20 10:00', submitTime: '2026-05-20 10:00', file: '碳金融投资计划书.docx', products: ['P004'], productDetails: [{ id: 'P004', amount: 5000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '3个月' }], remark: '场景：已终止' },
     { id: 'TP20260601001', name: '2026年6月新计划草稿', dept: '创新金融业务总部', group: '专户投资组', trader: '李华', totalAmount: 5000000, usedAmount: 0, status: '草稿', creator: '张明', createTime: '2026-06-01 09:00', submitTime: '', file: '新计划草稿.docx', products: ['P005'], productDetails: [{ id: 'P005', amount: 5000000, direction: '申购', operationMode: '开放式', investMode: '代销', holdPeriod: '6个月' }], remark: '场景：草稿未提交' },
@@ -287,7 +289,11 @@ var TRADES = [
     // 演示用：赎回草稿，全部字段已预填（金额103万=净值1.0300×份额100万，是否清盘=否），详情直接点"提交审批"进入投资经理审批
     { id: 'TRX20260911002', planId: 'TP20260425001', productId: 'P002', productName: '演示-在投-信托', type: '赎回', applyAmount: 1030000, shares: '1000000', price: '1.0300', expectedDate: '2026-09-18', dealAmount: 0, status: '未提交', trader: '李华', createTime: '2026-09-11 09:35', remark: '演示用：全部字段已预填，直接点提交审批', counterpartyId: 'CP007', counterpartyName: '华泰资管', priority: '', isClearing: '否', cpCnaps: '987654321098', assetType: '信托', erpStep1Status: '不适用', erpStep1Type: '', erpStep1Time: '', erpStep2Status: '不适用', erpStep2Type: '', erpStep2Time: '', traderConfirmStatus: '待确认', actualDealAmount: 0, traderConfirmTime: '', voucherStatus: '待生成', financeConfirmStatus: '待确认', financeConfirmUser: '', financeConfirmTime: '', statementFile: '', actualArrivalAmount: 0, actualArrivalShares: 0, actualArrivalDate: '', redeemFee: 0, diffRemark: '', traderSupplementStatus: '待补充', traderSupplementTime: '', supplementFile: '', supplementRemark: '', actualNav: 0 },
     // 买入-已结束（有差额）：申报500万、实际成交480万，差额20万已生成待还款记录（见还款管理）
-    { id: 'TRX20261008001', planId: 'TP20260301001', productId: 'P003', productName: '演示-在投-ABS', type: '买入', applyAmount: 5000000, shares: '', expectedDate: '', dealAmount: 4800000, status: '已结束', trader: '李华', createTime: '2026-10-08 10:00', remark: '差额20万已入待还款资金池', counterpartyId: 'CP001', counterpartyName: '远东租赁', priority: '优先级', assetType: 'ABS(中保登)', erpStep1Status: '已完成', erpStep1Type: '资金划拨(用款)', erpStep1Time: '2026-10-08 11:00', erpStep2Status: '已完成', erpStep2Type: '创新金融-资金划拨申请', erpStep2Time: '2026-10-08 12:00', traderConfirmStatus: '已确认', actualDealAmount: 4800000, traderConfirmTime: '2026-10-08 17:00', voucherStatus: '已生成' }
+    { id: 'TRX20261008001', planId: 'TP20260915001', productId: 'P003', productName: '演示-景明普惠金融2号资产支持计划优先A级', type: '买入', applyAmount: 5000000, shares: '', expectedDate: '', dealAmount: 4800000, status: '已结束', trader: '李华', createTime: '2026-10-08 10:00', remark: '差额20万已入待还款资金池', counterpartyId: 'CP001', counterpartyName: '远东租赁', priority: '优先级', assetType: 'ABS(中保登)', erpStep1Status: '已完成', erpStep1Type: '资金划拨(用款)', erpStep1Time: '2026-10-08 11:00', erpStep2Status: '已完成', erpStep2Type: '创新金融-资金划拨申请', erpStep2Time: '2026-10-08 12:00', traderConfirmStatus: '已确认', actualDealAmount: 4800000, traderConfirmTime: '2026-10-08 17:00', voucherStatus: '已生成' },
+    // 演示用：结构化母子产品申购审批中（当前节点：投资经理审批）
+    { id: 'TRX20260915002', planId: 'TP20260915001', productId: 'P003', productName: '演示-景明普惠金融2号资产支持计划优先A级', type: '买入', applyAmount: 1000000, shares: '', price: '', expectedDate: '2026-09-25', dealAmount: 0, status: '交易审批中', trader: '李华', createTime: '2026-09-15 10:00', remark: 'ABS优先A级申购，审批中（当前节点：投资经理审批）', counterpartyId: 'CP001', counterpartyName: '国泰君安', priority: '优先级', assetType: 'ABS(中保登)', erpStep1Status: '待执行', erpStep1Type: '资金划拨(用款)', erpStep1Time: '', erpStep2Status: '待执行', erpStep2Type: '创新金融-资金划拨申请', erpStep2Time: '', traderConfirmStatus: '待确认', actualDealAmount: 0, traderConfirmTime: '', voucherStatus: '待生成', parentSubmitData: { parentId: 'MP001', parentName: '演示-景明普惠金融2号资产支持计划', initialIssueSize: 10000000000, outstandingShares: 10000, holdAmount: 9639500, holdShares: 9.6395, concentration: 0.096395, concentrationText: '0.10%', recordTime: '2026-09-15 10:00' } },
+    // 演示用：结构化母子产品赎回审批中（当前节点：投资经理审批）
+    { id: 'TRX20260916001', planId: 'TP20260915001', productId: 'P003', productName: '演示-景明普惠金融2号资产支持计划优先A级', type: '赎回', applyAmount: 500000, shares: '500000', price: '', expectedDate: '2026-09-28', dealAmount: 0, status: '交易审批中', trader: '李华', createTime: '2026-09-16 10:00', remark: 'ABS优先A级部分赎回，审批中（当前节点：投资经理审批）', counterpartyId: 'CP001', counterpartyName: '国泰君安', priority: '', isClearing: '否', cpCnaps: '', assetType: 'ABS(中保登)', erpStep1Status: '不适用', erpStep1Type: '', erpStep1Time: '', erpStep2Status: '不适用', erpStep2Type: '', erpStep2Time: '', traderConfirmStatus: '待确认', actualDealAmount: 0, traderConfirmTime: '', voucherStatus: '待生成', financeConfirmStatus: '待确认', financeConfirmUser: '', financeConfirmTime: '', statementFile: '', actualArrivalAmount: 0, actualArrivalShares: 0, actualArrivalDate: '', redeemFee: 0, diffRemark: '', traderSupplementStatus: '待补充', traderSupplementTime: '', supplementFile: '', supplementRemark: '', actualNav: 0, parentSubmitData: { parentId: 'MP001', parentName: '演示-景明普惠金融2号资产支持计划', initialIssueSize: 10000000000, outstandingShares: 10000, holdAmount: 9639500, holdShares: 9.6395, concentration: 0.096395, concentrationText: '0.10%', recordTime: '2026-09-16 10:00' } }
 ];
 
 var APPROVALS = [
@@ -299,6 +305,8 @@ var APPROVALS = [
     { id: 'APR20260520001', type: '投资计划书审批', object: 'TP20260520001', objectName: '2026年5月碳金融投资计划', applicant: '张明', applyTime: '2026-05-20 10:00', status: '已终止', steps: [{title: '投资经理提交', user: '张明', time: '2026-05-20 10:00', status: '已完成'}, {title: '风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门负责人审批', user: '孙磊', time: '', status: '待处理'}] },
     { id: 'APR20260601001', type: '投资计划书审批', object: 'TP20260601001', objectName: '2026年6月新计划草稿', applicant: '张明', applyTime: '', status: '草稿', steps: [{title: '投资经理提交', user: '张明', time: '', status: '待处理'}, {title: '风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门负责人审批', user: '孙磊', time: '', status: '待处理'}] },
     { id: 'APR20260911001', type: '投资计划书审批', object: 'TP20260911001', objectName: '2026年演示-预填完整投资计划', applicant: '张明', applyTime: '', status: '草稿', steps: [{title: '投资经理提交', user: '张明', time: '', status: '待处理'}, {title: '风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门负责人审批', user: '孙磊', time: '', status: '待处理'}] },
+    // 演示用：结构化母子产品已通过计划（对应 TP20260915001）
+    { id: 'APR20260915001', type: '投资计划书审批', object: 'TP20260915001', objectName: '2026年9月ABS母子产品投资计划', applicant: '张明', applyTime: '2026-09-15 09:30', status: '已通过', steps: [{title: '投资经理提交', user: '张明', time: '2026-09-15 09:30', status: '已完成'}, {title: '风控审批', user: '刘伟', time: '2026-09-15 14:00', status: '已完成'}, {title: '部门负责人审批', user: '孙磊', time: '2026-09-15 16:30', status: '已完成'}] },
     // ===== 产品入池审批（一条已通过、一条审批中） =====
     { id: 'APR20260519001', type: '产品入池审批', object: 'P003', objectName: '演示-在投-ABS', applicant: '刘伟', applyTime: '2026-05-19 09:00', status: '已通过', steps: [{title: '风控提交', user: '刘伟', time: '2026-05-19 09:00', status: '已完成'}, {title: '入池生效', user: '系统', time: '2026-05-19 09:05', status: '已完成'}] },
     { id: 'APR20260521002', type: '产品入池审批', object: 'P005', objectName: '演示-无计划-专户', applicant: '刘伟', applyTime: '2026-05-21 10:00', status: '审批中', steps: [{title: '风控提交', user: '刘伟', time: '2026-05-21 10:00', status: '已完成'}, {title: '入池生效', user: '系统', time: '', status: '当前'}] },
@@ -322,7 +330,11 @@ var APPROVALS = [
     // 赎回-已终止（发起人主动终止）
     { id: 'APR20260521001', type: '交易审批', object: 'TRX20260521001', objectName: '演示-在投-专户-赎回', applicant: '李华', applyTime: '2026-05-21 09:30', status: '已终止', steps: [{title: '交易员发起', user: '李华', time: '2026-05-21 09:30', status: '已完成', result: '发起人终止', reason: '发起人主动终止交易'}, {title: '投资经理审批', user: '张明', time: '', status: '待处理'}, {title: '风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}, {title: '交易执行中-财务对账确认', user: '赵静', time: '', status: '待处理'}, {title: '交易员补充信息', user: '李华', time: '', status: '待处理'}, {title: '流程结束', user: '系统', time: '', status: '待处理'}] },
     // 买入-已通过（有差额，差额20万已生成待还款记录）
-    { id: 'APR20261008001', type: '交易审批', object: 'TRX20261008001', objectName: '演示-在投-ABS-买入', applicant: '李华', applyTime: '2026-10-08 10:00', status: '已通过', steps: [{title: '交易员发起', user: '李华', time: '2026-10-08 10:00', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '2026-10-08 10:20', status: '已完成'}, {title: '风控审批', user: '刘伟', time: '2026-10-08 10:40', status: '已完成'}, {title: '部门经理审批', user: '孙磊', time: '2026-10-08 10:55', status: '已完成'}, {title: 'ERP流程-资金划拨（用款）', user: '系统', time: '2026-10-08 11:00', status: '已完成'}, {title: 'ERP流程-创新金融（资金划拨申请）', user: '系统', time: '2026-10-08 12:00', status: '已完成'}, {title: '交易员确认（金额修正+合同上传）', user: '李华', time: '2026-10-08 17:00', status: '已完成', opinion: '实际成交480万，差额20万生成待还款记录'}, {title: '流程结束', user: '系统', time: '2026-10-08 17:00', status: '已完成'}] }
+    { id: 'APR20261008001', type: '交易审批', object: 'TRX20261008001', objectName: '演示-景明普惠金融2号资产支持计划 / 优先A级 / ABS20260519001-申购', applicant: '李华', applyTime: '2026-10-08 10:00', status: '已通过', steps: [{title: '交易员发起', user: '李华', time: '2026-10-08 10:00', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '2026-10-08 10:20', status: '已完成'}, {title: '风控审批', user: '刘伟', time: '2026-10-08 10:40', status: '已完成'}, {title: '部门经理审批', user: '孙磊', time: '2026-10-08 10:55', status: '已完成'}, {title: 'ERP流程-资金划拨（用款）', user: '系统', time: '2026-10-08 11:00', status: '已完成'}, {title: 'ERP流程-创新金融（资金划拨申请）', user: '系统', time: '2026-10-08 12:00', status: '已完成'}, {title: '交易员确认（金额修正+合同上传）', user: '李华', time: '2026-10-08 17:00', status: '已完成', opinion: '实际成交480万，差额20万生成待还款记录'}, {title: '流程结束', user: '系统', time: '2026-10-08 17:00', status: '已完成'}] },
+    // 演示用：结构化母子产品申购审批中（当前节点：投资经理审批）
+    { id: 'APR20260915002', type: '交易审批', object: 'TRX20260915002', objectName: '演示-景明普惠金融2号资产支持计划 / 优先A级 / ABS20260519001-申购', applicant: '李华', applyTime: '2026-09-15 10:00', status: '审批中', steps: [{title: '交易员发起', user: '李华', time: '2026-09-15 10:00', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '', status: '当前'}, {title: '风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}, {title: 'ERP流程-资金划拨（用款）', user: '系统', time: '', status: '待处理'}, {title: 'ERP流程-创新金融（资金划拨申请）', user: '系统', time: '', status: '待处理'}, {title: '交易员确认（金额修正+合同上传）', user: '李华', time: '', status: '待处理'}, {title: '流程结束', user: '系统', time: '', status: '待处理'}] },
+    // 演示用：结构化母子产品赎回审批中（当前节点：投资经理审批）
+    { id: 'APR20260916001', type: '交易审批', object: 'TRX20260916001', objectName: '演示-景明普惠金融2号资产支持计划 / 优先A级 / ABS20260519001-赎回', applicant: '李华', applyTime: '2026-09-16 10:00', status: '审批中', steps: [{title: '交易员发起', user: '李华', time: '2026-09-16 10:00', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '', status: '当前'}, {title: '风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}, {title: '交易执行中-财务对账确认', user: '赵静', time: '', status: '待处理'}, {title: '交易员补充信息', user: '李华', time: '', status: '待处理'}, {title: '流程结束', user: '系统', time: '', status: '待处理'}] }
 ];
 
 // ===== 待还款资金池（交易/兑付流程完结时自动生成；还款流程独立，由交易员勾选合并发起） =====
@@ -412,7 +424,9 @@ var DIVIDENDS = [
     { id: 'DV20260918001', productId: '', productName: '', innerCode: '', externalCode: '', initiator: '赵静', divDate: '2026-09-17', payPrincipal: 0, payInterest: 0, remark: '', status: '待交易员确认', traderConfirmUser: '', traderConfirmTime: '', traderModified: false, traderRemark: '', financeConfirmUser: '', financeConfirmTime: '', voucherId: '', pushIborStatus: '未推送', pushIborTime: '', createTime: '2026-09-18 09:20', source: 'Excel导入', sourceFile: '财务系统兑息导出_20260917.xlsx', receiptNo: '', payerName: '', bondCode: '500847', bondName: '蔚能绿创2026-1优先A2(SZ)', arrivalAmount: 76273.96, history: [{ user: '赵静', action: '财务解析录入并发起（Excel导入）', time: '2026-09-18 09:20', remark: '财务系统兑息导出_20260917.xlsx' }] },
     { id: 'DV20260802001', productId: 'P003', productName: '演示-在投-ABS', innerCode: 'ABS20260519001', externalCode: '1101010901', initiator: '赵静', divDate: '2026-08-02', payPrincipal: 1750000, payInterest: 46800, remark: '8月部分本息兑付', status: '已完成', traderConfirmUser: '李华', traderConfirmTime: '2026-08-02 14:00', traderModified: true, traderRemark: '兑付本金调整为1,750,000元', financeConfirmUser: '', financeConfirmTime: '', voucherId: 'VCH20260802001', pushIborStatus: '未推送', pushIborTime: '', createTime: '2026-08-02 09:30', history: [{ user: '赵静', action: '发起兑息兑付', time: '2026-08-02 09:30', remark: '' }, { user: '李华', action: '交易员确认（已修改字段）', time: '2026-08-02 14:00', remark: '兑付本金调整为1,750,000元' }] },
     { id: 'DV20260919001', productId: 'P003', productName: '演示-在投-ABS', innerCode: 'ABS20260519001', externalCode: '1101010901', initiator: '赵静', divDate: '2026-09-19', payPrincipal: 360500, payInterest: 90125, remark: '9月本息兑付', status: '已完成', traderConfirmUser: '李华', traderConfirmTime: '2026-09-19 16:10', traderModified: true, traderRemark: '勾选2个批次，托管行部分兑付', financeConfirmUser: '', financeConfirmTime: '', voucherId: 'VCH20260919001', pushIborStatus: '未推送', pushIborTime: '', createTime: '2026-09-19 09:10', arrivalAmount: 450000.55, diffAmount: -624.45, diffRemark: '差额并入利息入账', history: [{ user: '赵静', action: '发起兑息兑付', time: '2026-09-19 09:10', remark: '9月本息' }, { user: '李华', action: '交易员勾选持仓并确认', time: '2026-09-19 16:10', remark: '勾选2个批次，托管行部分兑付；兑付本金 360,500.00 元 + 兑付利息 90,125.00 元，实际到账 450,000.55 元，差额 -624.45 元并入利息入账' }] },
-    { id: 'DV20260728001', productId: 'P003', productName: '演示-在投-ABS', innerCode: 'ABS20260519001', externalCode: '1101010901', initiator: '赵静', divDate: '2026-07-28', payPrincipal: 341250, payInterest: 0, remark: 'ABS本金兑付', status: '已驳回', traderConfirmUser: '李华', traderConfirmTime: '2026-07-28 11:00', traderModified: false, traderRemark: '', financeConfirmUser: '', financeConfirmTime: '', voucherId: '', pushIborStatus: '未推送', pushIborTime: '', createTime: '2026-07-28 09:00', history: [{ user: '赵静', action: '发起兑息兑付', time: '2026-07-28 09:00', remark: '' }, { user: '李华', action: '交易员驳回', time: '2026-07-28 11:00', remark: '该产品未到兑付日，请确认后再发起' }] }
+    { id: 'DV20260728001', productId: 'P003', productName: '演示-在投-ABS', innerCode: 'ABS20260519001', externalCode: '1101010901', initiator: '赵静', divDate: '2026-07-28', payPrincipal: 341250, payInterest: 0, remark: 'ABS本金兑付', status: '已驳回', traderConfirmUser: '李华', traderConfirmTime: '2026-07-28 11:00', traderModified: false, traderRemark: '', financeConfirmUser: '', financeConfirmTime: '', voucherId: '', pushIborStatus: '未推送', pushIborTime: '', createTime: '2026-07-28 09:00', history: [{ user: '赵静', action: '发起兑息兑付', time: '2026-07-28 09:00', remark: '' }, { user: '李华', action: '交易员驳回', time: '2026-07-28 11:00', remark: '该产品未到兑付日，请确认后再发起' }] },
+    // 演示用：结构化母子产品兑息兑付待交易员确认（财务发起，交易员关联 ABS 优先A级）
+    { id: 'DV20260920001', productId: '', productName: '', innerCode: '', externalCode: '', initiator: '赵静', divDate: '2026-09-20', payPrincipal: 0, payInterest: 0, remark: 'ABS优先A级9月利息兑付（母子产品示例）', subject: 'ABS优先A级9月利息兑付', status: '待交易员确认', traderConfirmUser: '', traderConfirmTime: '', traderModified: false, traderRemark: '', financeConfirmUser: '', financeConfirmTime: '', voucherId: '', pushIborStatus: '未推送', pushIborTime: '', createTime: '2026-09-20 09:30', source: 'Excel导入', sourceFile: 'ABS优先A级兑息导出_20260920.xlsx', receiptNo: '', payerName: '', bondCode: '', bondName: '演示-景明普惠金融2号资产支持计划优先A级', arrivalAmount: 320000, history: [{ user: '赵静', action: '财务解析录入并发起（Excel导入）', time: '2026-09-20 09:30', remark: 'ABS优先A级兑息导出_20260920.xlsx' }] }
 ];
 
 // ===== 持仓变动流水 =====
@@ -562,6 +576,11 @@ function formatMoney(n) {
 
 function formatMoneyFull(n) {
     return '¥' + n.toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+function formatShares(n) {
+    if (n === null || n === undefined || n === '') return '-';
+    return Number(n).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' 万份';
 }
 
 function getStatusClass(status) {

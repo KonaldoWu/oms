@@ -254,7 +254,7 @@
                 </div>
                 <div class="form-group">
                     <label>总额度 *</label>
-                    <div class="plan-form-static">母产品计划根据各子档额度自动汇总；非结构化产品保持原汇总方式</div>
+                    <div class="plan-form-static">母产品计划根据各子产品额度自动汇总；非结构化产品保持原汇总方式</div>
                 </div>
                 <div class="form-group">
                     <label>关联产品</label>
@@ -354,7 +354,7 @@
 
                 <!-- ============ 产品入池信息（只读展示，不支持修改） ============ -->
                 <div class="trade-section">
-                    <div class="trade-section-title">📄 产品入池信息 <span class="trade-section-sub">自动带出当前产品入池档案，只读不可修改</span></div>
+                    <div class="trade-section-title">📄 产品与额度信息 <span class="trade-section-sub">自动带出产品档案、计划额度与集中度参考，只读不可修改</span></div>
                     <div id="tradeProductPoolInfo"></div>
                 </div>
 
@@ -687,7 +687,6 @@
                     html += '<div class="form-hint" style="margin-top:8px;padding:8px 12px;background:#F7F9FC;border-radius:6px;">' +
                         '母产品：' + parent.name +
                         '｜当前集中度：' + stats.concentrationText +
-                        '｜计划集中度：' + (plan.planConcentrationText || '—') +
                         '</div>';
                 }
             }
@@ -800,8 +799,7 @@
             var info = document.getElementById('planConcentrationInfo');
             if (parentId) {
                 var stats = getParentStats(parentId);
-                var planned = calcPlanConcentration(parentId, subscribeAmount);
-                info.innerHTML = '当前集中度：<b>' + (stats ? stats.concentrationText : '—') + '</b>　计划集中度：<b>' + planned.concentrationText + '</b>';
+                info.innerHTML = '当前集中度：<b>' + (stats ? stats.concentrationText : '—') + '</b>';
                 info.style.display = 'block';
             } else {
                 info.innerHTML = '';
@@ -881,17 +879,16 @@
                 seenProducts[fp.id] = true;
                 return false;
             });
-            if (hasDuplicate) { alert('同一子档只能在计划书中填写一次，请合并或调整额度'); return; }
+            if (hasDuplicate) { alert('同一子产品只能在计划书中填写一次，请合并或调整额度'); return; }
             var invalidParent = formProducts.some(function(fp) {
                 var product = getProductById(fp.id);
                 return parentId ? (!product || product.parentId !== parentId) : (product && product.parentId);
             });
-            if (invalidParent) { alert(parentId ? '子档必须属于当前选择的母产品' : '结构化产品请先选择投资母产品'); return; }
+            if (invalidParent) { alert(parentId ? '子产品必须属于当前选择的母产品' : '结构化产品请先选择投资母产品'); return; }
             // 真实创建计划书记录（待审批）+ 审批中心记录（审批中，当前节点=风控审批）
             var now = new Date().toISOString().slice(0, 16).replace('T', ' ');
             var totalAmount = formProducts.reduce(function(sum, fp) { return sum + fp.amount; }, 0);
             var subscribeAmount = formProducts.filter(function(fp) { return fp.direction === '申购'; }).reduce(function(sum, fp) { return sum + fp.amount; }, 0);
-            var planned = parentId ? calcPlanConcentration(parentId, subscribeAmount) : null;
             var firstProduct = getProductById(formProducts[0].id);
             var productIds = formProducts.map(function(fp) { return fp.id; });
             var fileChip = document.querySelector('#planFileChipWrap .chip-name');
@@ -914,11 +911,7 @@
                 productDetails: formProducts,
                 remark: document.getElementById('planRemark').value
             };
-            if (planned) {
-                newPlan.planConcentration = planned.concentration;
-                newPlan.planConcentrationText = planned.concentrationText;
-            }
-            var parentSubmitData = collectPlanParentSubmitData(productIds, subscribeAmount);
+            var parentSubmitData = collectPlanParentSubmitData(productIds);
             if (Object.keys(parentSubmitData).length > 0) newPlan.parentSubmitData = parentSubmitData;
             PLANS.push(newPlan);
             APPROVALS.push({
@@ -945,10 +938,10 @@
             return '<div class="detail-info-item"><div class="info-label">' + label + '</div><div class="info-value">' + (value || '-') + '</div></div>';
         }
 
-        function collectPlanParentSubmitData(productIds, planSubscribeAmount) {
+        function collectPlanParentSubmitData(productIds) {
             var result = {};
             (productIds || []).forEach(function(pid) {
-                var data = getParentSubmitData(getProductById(pid), planSubscribeAmount);
+                var data = getParentSubmitData(getProductById(pid));
                 if (data) result[pid] = data;
             });
             return result;
@@ -961,10 +954,10 @@
             html += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr 1fr;">';
             html += _pvInfo('提交时母产品名称', data.parentName);
             html += _pvInfo('提交时母产品初始发行规模', data.initialIssueSize != null ? formatMoneyFull(data.initialIssueSize) : '-');
-            html += _pvInfo('提交时剩余可认购额度', data.remainingSubscription != null ? formatMoneyFull(data.remainingSubscription) : '-');
-            html += _pvInfo('提交时我方持仓', data.holdAmount != null ? formatMoneyFull(data.holdAmount) : '-');
+            html += _pvInfo('提交时产品当前存续总份额', data.outstandingShares != null ? formatShares(data.outstandingShares) : '-');
+            html += _pvInfo('提交时我方持有份额', data.holdShares != null ? formatShares(data.holdShares) : '-');
+            html += _pvInfo('提交时我方持仓金额', data.holdAmount != null ? formatMoneyFull(data.holdAmount) : '-');
             html += _pvInfo('提交时当前集中度', data.concentrationText || '—');
-            if (data.planConcentrationText !== undefined) html += _pvInfo('计划集中度', data.planConcentrationText || '—');
             html += _pvInfo('提交时记录时间', data.recordTime || '-');
             html += '</div></div>';
             return html;
@@ -1043,7 +1036,6 @@
                 html += _pvInfo('投资母产品', parent ? parent.name : plan.parentId);
                 html += _pvInfo('计划申购金额', formatMoneyFull(plan.subscribeAmount || 0) + ' 元');
                 html += _pvInfo('当前集中度', stats ? stats.concentrationText : '—');
-                html += _pvInfo('计划集中度', plan.planConcentrationText || '—');
             }
             html += '</div>';
             // 关联产品明细表（提交时的产品行全部字段）
@@ -1160,12 +1152,7 @@
                     if (firstProduct && firstProduct.parentId) plan.parentId = firstProduct.parentId;
                 }
                 plan.subscribeAmount = (plan.productDetails || []).filter(function(d) { return d.direction === '申购'; }).reduce(function(sum, d) { return sum + (Number(d.amount) || 0); }, 0);
-                if (plan.parentId) {
-                    var planned = calcPlanConcentration(plan.parentId, plan.subscribeAmount);
-                    plan.planConcentration = planned.concentration;
-                    plan.planConcentrationText = planned.concentrationText;
-                }
-                var parentSubmitData = collectPlanParentSubmitData(plan.products, plan.subscribeAmount);
+                var parentSubmitData = collectPlanParentSubmitData(plan.products);
                 if (Object.keys(parentSubmitData).length > 0) plan.parentSubmitData = parentSubmitData;
                 else delete plan.parentSubmitData;
                 // 同步审批中心记录：进入"审批中"，当前节点=风控审批
@@ -1244,6 +1231,8 @@
             var plan = PLANS.find(function(p) { return p.id === planId; });
             var product = getProductById(productId);
             if (!plan || !product) return;
+            document.getElementById('tradeFormModal').setAttribute('data-plan-id', planId);
+            document.getElementById('tradeFormModal').setAttribute('data-product-id', productId);
             document.getElementById('tradePlanName').value = plan.name;
             document.getElementById('tradeAssetType').value = product.assetType || '-';
             // 产品入池信息只读展示（不支持修改）
@@ -1270,8 +1259,6 @@
             document.getElementById('subscribeErpSection').style.display = 'block';
             contractRowCount = 0;
             document.getElementById('contractRowsContainer').innerHTML = '';
-            document.getElementById('tradeFormModal').setAttribute('data-plan-id', planId);
-            document.getElementById('tradeFormModal').setAttribute('data-product-id', productId);
             document.getElementById('tradeFormModal').style.display = 'block';
         }
 
@@ -1282,6 +1269,7 @@
             var type = document.getElementById('tradeType').value;
             updateSubscribeErpVisibility(type);
             renderFlowNote(type);
+            updateAbsTradeExpectedConc();
         }
 
         // 产品入池信息只读展示：按账套类型渲染《OMS平台字段》产品入池字段sheet定义的字段，不支持修改
@@ -1292,6 +1280,14 @@
             var child = product;
             var parent = child.parentId ? getParentProduct(child.parentId) : null;
             var parentStats = parent ? getParentStats(parent.id) : null;
+            var plan = getTradeFormPlan();
+            var planDetail = (plan && parent) ? getPlanProductDetail(plan, product.id) : null;
+            var parentPlanTotal = (plan && parent) ? (plan.totalAmount || 0) : null;
+            var parentPlanUsed = (plan && parent) ? (plan.usedAmount || 0) : null;
+            var parentPlanRemain = parentPlanTotal != null ? Math.max(parentPlanTotal - parentPlanUsed, 0) : null;
+            var childPlanAmount = planDetail ? (Number(planDetail.amount) || 0) : null;
+            var childPlanUsed = planDetail ? (Number(planDetail.usedAmount) || 0) : null;
+            var childPlanRemain = childPlanAmount != null ? Math.max(childPlanAmount - childPlanUsed, 0) : null;
             // 字段清单：[标签, 值]（空值展示为'-'）
             var fields = [
                 [parent ? '母产品名称' : '产品名称', parent ? parent.name : product.name],
@@ -1319,10 +1315,16 @@
                     ['预计到期日', child.expireDate],
                     ['实际到期日', child.actualMaturityDate],
                     ['面值', child.faceValue],
-                    ['子档发行规模', child.totalScale ? formatMoney(child.totalScale) : ''],
+                    ['子产品投资规模', child.totalScale ? formatMoney(child.totalScale) : ''],
                     ['母产品初始发行规模', parent && parent.initialIssueSize != null ? formatMoney(parent.initialIssueSize) : ''],
-                    ['剩余可认购额度', parent && parent.remainingSubscription != null ? formatMoney(parent.remainingSubscription) : ''],
+                    ['当前持仓金额', child.holdAmount != null ? formatMoney(child.holdAmount) : ''],
                     ['当前集中度', parentStats ? parentStats.concentrationText : ''],
+                    ['母产品计划总额度', parentPlanTotal != null ? formatMoney(parentPlanTotal) : ''],
+                    ['母产品计划已用额度', parentPlanUsed != null ? formatMoney(parentPlanUsed) : ''],
+                    ['母产品计划剩余额度', parentPlanRemain != null ? formatMoney(parentPlanRemain) : ''],
+                    ['子产品计划额度', childPlanAmount != null ? formatMoney(childPlanAmount) : ''],
+                    ['子产品计划已用额度', childPlanUsed != null ? formatMoney(childPlanUsed) : ''],
+                    ['子产品计划剩余额度', childPlanRemain != null ? formatMoney(childPlanRemain) : ''],
                     ['信用评级', child.creditRating],
                     ['原始权益人', parent ? parent.originator : child.originator],
                     ['基础资产类型', parent ? parent.underlyingAssetType : child.underlyingAssetType],
@@ -1354,7 +1356,45 @@
                 html += '<div class="form-group"><label>' + f[0] + '</label><input type="text" value="' + String(v).replace(/"/g, '&quot;') + '" readonly style="background:var(--border-light);cursor:not-allowed;"></div>';
             });
             html += '</div>';
+            if (parent) {
+                html += '<div style="margin-top:10px;padding:10px 12px;background:#F0F7FF;border:1px solid #BFDBFE;border-radius:6px;font-size:12px;color:#1D4ED8;line-height:1.9;">'
+                    + '当前集中度：<b>' + (parentStats ? parentStats.concentrationText : '—') + '</b>'
+                    + '　｜　<span id="absTradeExpectedConcLabel">预计申购后集中度（参考）：</span><b id="absTradeExpectedConc">-</b>'
+                    + '<br><span style="color:#64748B;">集中度 = 本行持有份额合计 ÷ 产品当前存续总份额；预计值仅参考，实际值在成交确认并更新持有份额后重算。</span></div>';
+            }
             el.innerHTML = html;
+            updateAbsTradeExpectedConc();
+        }
+
+        function getTradeFormPlan() {
+            var modal = document.getElementById('tradeFormModal');
+            var planId = modal ? modal.getAttribute('data-plan-id') : '';
+            return PLANS.find(function(p) { return p.id === planId; }) || null;
+        }
+
+        function getTradeFormProduct() {
+            var modal = document.getElementById('tradeFormModal');
+            var productId = modal ? modal.getAttribute('data-product-id') : '';
+            return getProductById(productId);
+        }
+
+        // 预计交易后集中度（参考）：申购按持仓+申报金额，赎回按持仓-申报金额；实际值在成交确认后重算
+        function updateAbsTradeExpectedConc() {
+            var el = document.getElementById('absTradeExpectedConc');
+            if (!el) return;
+            var product = getTradeFormProduct();
+            var parent = product && product.parentId ? getParentProduct(product.parentId) : null;
+            var stats = product && product.parentId ? getParentStats(product.parentId) : null;
+            var typeEl = document.getElementById('tradeType');
+            var isRedeem = typeEl && typeEl.value === '赎回';
+            var labelEl = document.getElementById('absTradeExpectedConcLabel');
+            if (labelEl) labelEl.textContent = '预计' + (isRedeem ? '赎回' : '申购') + '后集中度（参考）：';
+            if (!parent || !stats || !(parent.outstandingShares > 0)) { el.textContent = '—'; return; }
+            var amount = getTradeAmount();
+            if (isNaN(amount) || amount < 0) amount = 0;
+            var deltaShares = amount / (stats.faceValue || 100) / 10000;
+            var hold = isRedeem ? Math.max(stats.holdShares - deltaShares, 0) : stats.holdShares + deltaShares;
+            el.textContent = stats.concentrationText + ' → ' + (hold / parent.outstandingShares * 100).toFixed(2) + '%';
         }
 
         // 交易流程说明（仅赎回展示7节点流程；申购不展示流程说明，整个板块隐藏）
@@ -1515,6 +1555,7 @@
                 el.value = Math.round(v * conv * f) / f;
             }
             _iborOnInput(key);
+            updateAbsTradeExpectedConc();
         }
 
         function _iborOnInput(changedKey) {
@@ -1544,9 +1585,9 @@
             _iborSet(targetKey, targetKey === 'shares' ? resultBase : resultBase / _iborUnitFactor(targetKey));
         }
 
-        function onIborTradeAmountInput() { _iborOnInput('amount'); syncSubscribeErpAmount(getTradeAmount()); validateTradeForm(); }
-        function onIborTradePriceInput() { _iborOnInput('price'); syncSubscribeErpAmount(getTradeAmount()); validateTradeForm(); }
-        function onIborTradeSharesInput() { _iborOnInput('shares'); syncSubscribeErpAmount(getTradeAmount()); validateTradeForm(); }
+        function onIborTradeAmountInput() { _iborOnInput('amount'); syncSubscribeErpAmount(getTradeAmount()); validateTradeForm(); updateAbsTradeExpectedConc(); }
+        function onIborTradePriceInput() { _iborOnInput('price'); syncSubscribeErpAmount(getTradeAmount()); validateTradeForm(); updateAbsTradeExpectedConc(); }
+        function onIborTradeSharesInput() { _iborOnInput('shares'); syncSubscribeErpAmount(getTradeAmount()); validateTradeForm(); updateAbsTradeExpectedConc(); }
         function getTradeAmount() { return _iborValYuan('amount'); } // 统一返回元
         function getTradeSharesVal() { var v = _iborNum('iborTradeShares'); return v > 0 ? v : ''; }
 
@@ -1597,7 +1638,7 @@
             html += '<div class="tip-item"><span class="' + (check1Pass ? 'tip-pass' : 'tip-fail') + '">' + (check1Pass ? '✓' : '✗') + '</span><span>申报金额 ≤ ' + (plan.parentId ? '母产品' : '') + '计划剩余额度（' + formatMoney(remainAmount) + '）</span></div>';
             if (plan.parentId && detail) {
                 var childPass = !isNaN(amount) && amount > 0 ? amount <= childRemaining : true;
-                html += '<div class="tip-item"><span class="' + (childPass ? 'tip-pass' : 'tip-fail') + '">' + (childPass ? '✓' : '✗') + '</span><span>申报金额 ≤ 子档计划剩余额度（' + formatMoney(childRemaining) + '）</span></div>';
+                html += '<div class="tip-item"><span class="' + (childPass ? 'tip-pass' : 'tip-fail') + '">' + (childPass ? '✓' : '✗') + '</span><span>申报金额 ≤ 子产品计划剩余额度（' + formatMoney(childRemaining) + '）</span></div>';
             }
 
             var check2Pass = product.status === '在投' || product.status === '无计划';
@@ -2246,6 +2287,7 @@
                     }, trade);
                 }
                 updateSubscribeErpVisibility(trade.type);
+                updateAbsTradeExpectedConc();
                 if (mode === 'resubmit' || mode === 'submit') {
                     // 删除旧记录，提交后生成新记录
                     var idx = TRADES.findIndex(function(t) { return t.id === tradeId; });

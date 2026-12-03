@@ -838,13 +838,15 @@
                 html += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
                 html += _infoItem('内部编码', p.hengtaiCode);
                 html += _infoItem('当前初始发行规模(元)', formatMoneyFull(parent.initialIssueSize));
-                html += _infoItem('当前剩余可认购额度(元)', formatMoneyFull(parent.remainingSubscription));
-                html += _infoItem('当前我方各档持仓合计(元)', formatMoneyFull(stats.holdAmount));
+                html += _infoItem('当前产品当前存续总份额', formatShares(parent.outstandingShares));
+                html += _infoItem('当前我方持有份额合计', formatShares(stats.holdShares));
+                html += _infoItem('当前我方持仓金额(元)', formatMoneyFull(stats.holdAmount));
                 html += _infoItem('当前集中度', stats.concentrationText);
                 if (submitted) {
                     html += _infoItem('提交时初始发行规模(元)', formatMoneyFull(submitted.initialIssueSize));
-                    html += _infoItem('提交时剩余可认购额度(元)', formatMoneyFull(submitted.remainingSubscription));
-                    html += _infoItem('提交时我方各档持仓合计(元)', formatMoneyFull(submitted.holdAmount));
+                    html += _infoItem('提交时产品当前存续总份额', formatShares(submitted.outstandingShares));
+                    html += _infoItem('提交时我方持有份额', formatShares(submitted.holdShares));
+                    html += _infoItem('提交时我方持仓金额(元)', formatMoneyFull(submitted.holdAmount));
                     html += _infoItem('提交时当前集中度', submitted.concentrationText || '—');
                     html += _infoItem('数据记录时间', String(submitted.recordTime || '').replace('T', ' ').slice(0, 16));
                 }
@@ -886,7 +888,6 @@
             html += _infoItem('计划申购金额(元)', plan.subscribeAmount !== undefined && plan.subscribeAmount !== null && plan.subscribeAmount !== '' ? formatMoneyFull(plan.subscribeAmount) : '—');
             html += _infoItem('母产品', parent ? parent.name : '—');
             html += _infoItem('当前集中度', parentStats ? parentStats.concentrationText : '—');
-            html += _infoItem('计划集中度', plan.planConcentrationText || '—');
             html += _infoItem('提交时间', plan.submitTime || plan.createTime);
             html += _infoItem('备注', plan.remark, true);
             html += '</div>';
@@ -903,12 +904,10 @@
                 html += '<div class="detail-section-title">提交时母产品信息</div>';
                 html += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
                 html += _infoItem('提交时初始发行规模(元)', formatMoneyFull(submitted.initialIssueSize));
-                html += _infoItem('提交时剩余可认购额度(元)', formatMoneyFull(submitted.remainingSubscription));
-                html += _infoItem('提交时我方各档持仓合计(元)', formatMoneyFull(submitted.holdAmount));
+                html += _infoItem('提交时产品当前存续总份额', formatShares(submitted.outstandingShares));
+                html += _infoItem('提交时我方持有份额', formatShares(submitted.holdShares));
+                html += _infoItem('提交时我方持仓金额(元)', formatMoneyFull(submitted.holdAmount));
                 html += _infoItem('提交时当前集中度', submitted.concentrationText || '—');
-                if (submitted.planConcentrationText !== undefined && submitted.planConcentrationText !== null) {
-                    html += _infoItem('计划集中度', submitted.planConcentrationText || '—');
-                }
                 html += _infoItem('数据记录时间', String(submitted.recordTime || '').replace('T', ' ').slice(0, 16));
                 html += '</div>';
             }
@@ -945,12 +944,13 @@
             var specific = [];
             if (parent) {
                 specific.push(['母产品初始发行规模(元)', formatMoneyFull(parent.initialIssueSize)]);
-                specific.push(['剩余可认购额度(元)', formatMoneyFull(parent.remainingSubscription)]);
                 specific.push(['集中度', parentStats.concentrationText]);
+                specific.push(['产品当前存续总份额', formatShares(parentStats.outstandingShares)]);
+                specific.push(['我方持有份额合计', formatShares(parentStats.holdShares)]);
             }
             if (parent ? parent.manager : p.manager) specific.push(['管理人', parent ? parent.manager : p.manager]);
             if (p.faceValue) specific.push(['面值', p.faceValue]);
-            if (p.totalScale) specific.push([parent ? '子档发行规模(元)' : '产品总规模(元)', formatMoneyFull(p.totalScale)]);
+            if (p.totalScale) specific.push([parent ? '子产品投资规模(元)' : '产品总规模(元)', formatMoneyFull(p.totalScale)]);
             if (p.actualMaturityDate) specific.push(['实际到期日', p.actualMaturityDate]);
             if (p.financier) specific.push(['融资人', p.financier]);
             if (p.guarantor) specific.push(['担保人', p.guarantor]);
@@ -1141,13 +1141,15 @@
             } else if (d.status === '已驳回') {
                 steps.push({ title: '交易员确认', user: d.traderConfirmUser, time: d.traderConfirmTime, status: '已完成', result: '驳回', reason: d.traderRemark });
             }
+            var prod = d.productId ? PRODUCTS.find(function(p) { return p.id === d.productId; }) : null;
+            var displayName = prod ? getProductDisplayName(prod) : d.productName;
             return {
                 id: d.id,
                 type: '兑息兑付确认',
                 object: d.id,
-                objectName: d.productName
-                    ? d.productName + ' - 本金 ¥' + _fmtPM(d.payPrincipal) + ' / 利息 ¥' + _fmtPM(d.payInterest)
-                    : (d.source || '兑息兑付') + ' ¥' + _fmtPM(d.arrivalAmount) + '（待关联产品）',
+                objectName: displayName
+                    ? displayName + ' - 本金 ¥' + _fmtPM(d.payPrincipal) + ' / 利息 ¥' + _fmtPM(d.payInterest)
+                    : (d.subject || d.source || '兑息兑付') + ' ¥' + _fmtPM(d.arrivalAmount) + '（待关联产品）',
                 applicant: d.initiator,
                 applyTime: d.createTime,
                 status: d.status === '待交易员确认' ? '审批中' : d.status === '已完成' ? '已通过' : '已驳回',
@@ -1312,7 +1314,8 @@
                 // 参考条（系统算，只读）：当前持仓本金 + 每百元应计本金/利息
                 body += '<div style="grid-column:1/-1;background:var(--info-bg);border:1px solid #BFDBFE;border-radius:var(--radius);padding:8px 12px;font-size:var(--font-size-xs);color:var(--primary-active);line-height:1.9;">'
                     + '当前持仓本金：<b id="dvHoldPrincipalShow">-</b> 元　｜　每百元应计本金：<b id="dvPer100Principal">-</b> 元　｜　每百元应计利息：<b id="dvPer100Interest">-</b> 元'
-                    + '<br><span style="color:var(--text-muted);">每百元应计 = 兑付金额 ÷ 当前持仓本金 × 100（随填写实时计算，供核对兑付公告）</span></div>';
+                    + '<br>当前集中度 → 预计兑付后集中度（参考）：<b id="dvConcentrationRef">-</b>'
+                    + '<br><span style="color:var(--text-muted);">每百元应计 = 兑付金额 ÷ 当前持仓本金 × 100（随填写实时计算，供核对兑付公告）；纯利息不改变集中度</span></div>';
                 body += '</div>';
 
                 // --- ③ 提交 ---
@@ -1438,6 +1441,27 @@
             var p100I = document.getElementById('dvPer100Interest');
             if (p100P) p100P.textContent = (prod && holdAmount > 0) ? _fmtPM(Math.round(payP / holdAmount * 100 * 10000) / 10000) : '-';
             if (p100I) p100I.textContent = (prod && holdAmount > 0) ? _fmtPM(Math.round(payI / holdAmount * 100 * 10000) / 10000) : '-';
+            // 当前集中度 → 预计兑付后集中度（参考）：部分兑付不改变份额；整档全额兑付时分子分母同步扣减
+            var concEl = document.getElementById('dvConcentrationRef');
+            if (concEl) {
+                var concParent = prod && prod.parentId ? getParentProduct(prod.parentId) : null;
+                var concStats = concParent ? getParentStats(concParent.id) : null;
+                if (concParent && concStats && (concParent.outstandingShares || 0) > 0) {
+                    var childShares = getProductHoldShares(prod);
+                    var isFullRedeem = payP > 0 && payP >= (prod.holdAmount || 0) - 0.01;
+                    if (isFullRedeem) {
+                        var trancheShares = (prod.totalScale || 0) / (prod.faceValue || 100) / 10000;
+                        var afterHold = Math.max(concStats.holdShares - childShares, 0);
+                        var afterOutstanding = Math.max((concParent.outstandingShares || 0) - trancheShares, 0);
+                        var afterText = afterOutstanding > 0 ? (afterHold / afterOutstanding * 100).toFixed(2) + '%' : '0.00%';
+                        concEl.textContent = concStats.concentrationText + ' → ' + afterText;
+                    } else {
+                        concEl.textContent = concStats.concentrationText + ' → ' + concStats.concentrationText + '（部分兑付不改变份额）';
+                    }
+                } else {
+                    concEl.textContent = '—';
+                }
+            }
             // 对账结果：本息合计须等于到账金额，不等则实时提示
             var tip = document.getElementById('dvReconTip');
             if (tip) {

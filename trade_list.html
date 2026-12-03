@@ -231,7 +231,7 @@
 
                 <!-- ============ 产品入池信息（只读展示，不支持修改） ============ -->
                 <div class="trade-section">
-                    <div class="trade-section-title">📄 产品入池信息 <span class="trade-section-sub">选择产品后自动带出入池档案，只读不可修改</span></div>
+                    <div class="trade-section-title">📄 产品与额度信息 <span class="trade-section-sub">选择产品后自动带出产品档案、计划额度与集中度参考，只读不可修改</span></div>
                     <div id="tradeProductPoolInfo">
                         <div style="text-align:center;color:var(--text-muted);padding:16px;">请先选择产品</div>
                     </div>
@@ -352,8 +352,9 @@
             html += '<div class="detail-info-grid">';
             html += '<div class="detail-info-item"><div class="info-label">提交时母产品名称</div><div class="info-value">' + (data.parentName || '-') + '</div></div>';
             html += '<div class="detail-info-item"><div class="info-label">提交时母产品初始发行规模</div><div class="info-value text-mono">' + fmtMoney(data.initialIssueSize) + '</div></div>';
-            html += '<div class="detail-info-item"><div class="info-label">提交时剩余可认购额度</div><div class="info-value text-mono">' + fmtMoney(data.remainingSubscription) + '</div></div>';
-            html += '<div class="detail-info-item"><div class="info-label">提交时我方持仓</div><div class="info-value text-mono">' + fmtMoney(data.holdAmount) + '</div></div>';
+            html += '<div class="detail-info-item"><div class="info-label">提交时产品当前存续总份额</div><div class="info-value text-mono">' + (data.outstandingShares != null ? formatShares(data.outstandingShares) : '-') + '</div></div>';
+            html += '<div class="detail-info-item"><div class="info-label">提交时我方持有份额</div><div class="info-value text-mono">' + (data.holdShares != null ? formatShares(data.holdShares) : '-') + '</div></div>';
+            html += '<div class="detail-info-item"><div class="info-label">提交时我方持仓金额</div><div class="info-value text-mono">' + fmtMoney(data.holdAmount) + '</div></div>';
             html += '<div class="detail-info-item"><div class="info-label">提交时集中度</div><div class="info-value">' + (data.concentrationText || '-') + '</div></div>';
             html += '<div class="detail-info-item"><div class="info-label">提交时记录时间</div><div class="info-value text-mono">' + (data.recordTime || '-') + '</div></div>';
             html += '</div>';
@@ -649,6 +650,14 @@
             var child = product;
             var parent = child.parentId ? getParentProduct(child.parentId) : null;
             var parentStats = parent ? getParentStats(parent.id) : null;
+            var plan = getApprovedPlanOf(product.id);
+            var planDetail = (plan && parent) ? getPlanProductDetail(plan, product.id) : null;
+            var parentPlanTotal = (plan && parent) ? (plan.totalAmount || 0) : null;
+            var parentPlanUsed = (plan && parent) ? (plan.usedAmount || 0) : null;
+            var parentPlanRemain = parentPlanTotal != null ? Math.max(parentPlanTotal - parentPlanUsed, 0) : null;
+            var childPlanAmount = planDetail ? (Number(planDetail.amount) || 0) : null;
+            var childPlanUsed = planDetail ? (Number(planDetail.usedAmount) || 0) : null;
+            var childPlanRemain = childPlanAmount != null ? Math.max(childPlanAmount - childPlanUsed, 0) : null;
             // 字段清单：[标签, 值]（空值展示为'-'）
             var fields = [
                 [parent ? '母产品名称' : '产品名称', parent ? parent.name : product.name],
@@ -676,10 +685,16 @@
                     ['预计到期日', child.expireDate],
                     ['实际到期日', child.actualMaturityDate],
                     ['面值', child.faceValue],
-                    ['子档发行规模', child.totalScale ? fmtMoney(child.totalScale) : ''],
+                    ['子产品投资规模', child.totalScale ? fmtMoney(child.totalScale) : ''],
                     ['母产品初始发行规模', parent && parent.initialIssueSize != null ? fmtMoney(parent.initialIssueSize) : ''],
-                    ['剩余可认购额度', parent && parent.remainingSubscription != null ? fmtMoney(parent.remainingSubscription) : ''],
+                    ['当前持仓金额', child.holdAmount != null ? fmtMoney(child.holdAmount) : ''],
                     ['当前集中度', parentStats ? parentStats.concentrationText : ''],
+                    ['母产品计划总额度', parentPlanTotal != null ? fmtMoney(parentPlanTotal) : ''],
+                    ['母产品计划已用额度', parentPlanUsed != null ? fmtMoney(parentPlanUsed) : ''],
+                    ['母产品计划剩余额度', parentPlanRemain != null ? fmtMoney(parentPlanRemain) : ''],
+                    ['子产品计划额度', childPlanAmount != null ? fmtMoney(childPlanAmount) : ''],
+                    ['子产品计划已用额度', childPlanUsed != null ? fmtMoney(childPlanUsed) : ''],
+                    ['子产品计划剩余额度', childPlanRemain != null ? fmtMoney(childPlanRemain) : ''],
                     ['信用评级', child.creditRating],
                     ['原始权益人', parent ? parent.originator : child.originator],
                     ['基础资产类型', parent ? parent.underlyingAssetType : child.underlyingAssetType],
@@ -711,7 +726,33 @@
                 html += '<div class="form-group"><label>' + f[0] + '</label><input type="text" value="' + String(v).replace(/"/g, '&quot;') + '" readonly style="background:var(--border-light);cursor:not-allowed;"></div>';
             });
             html += '</div>';
+            if (parent) {
+                html += '<div style="margin-top:10px;padding:10px 12px;background:#F0F7FF;border:1px solid #BFDBFE;border-radius:6px;font-size:12px;color:#1D4ED8;line-height:1.9;">'
+                    + '当前集中度：<b>' + (parentStats ? parentStats.concentrationText : '—') + '</b>'
+                    + '　｜　<span id="absTradeExpectedConcLabel">预计申购后集中度（参考）：</span><b id="absTradeExpectedConc">-</b>'
+                    + '<br><span style="color:#64748B;">集中度 = 本行持有份额合计 ÷ 产品当前存续总份额；预计值仅参考，实际值在成交确认并更新持有份额后重算。</span></div>';
+            }
             el.innerHTML = html;
+            updateAbsTradeExpectedConc();
+        }
+
+        // 预计交易后集中度（参考）：申购按持仓+申报金额，赎回按持仓-申报金额；实际值在成交确认后重算
+        function updateAbsTradeExpectedConc() {
+            var el = document.getElementById('absTradeExpectedConc');
+            if (!el) return;
+            var product = getSelectedProduct();
+            var parent = product && product.parentId ? getParentProduct(product.parentId) : null;
+            var stats = product && product.parentId ? getParentStats(product.parentId) : null;
+            var typeEl = document.getElementById('tradeType');
+            var isRedeem = typeEl && typeEl.value === '赎回';
+            var labelEl = document.getElementById('absTradeExpectedConcLabel');
+            if (labelEl) labelEl.textContent = '预计' + (isRedeem ? '赎回' : '申购') + '后集中度（参考）：';
+            if (!parent || !stats || !(parent.outstandingShares > 0)) { el.textContent = '—'; return; }
+            var amount = getTradeAmount();
+            if (isNaN(amount) || amount < 0) amount = 0;
+            var deltaShares = amount / (stats.faceValue || 100) / 10000;
+            var hold = isRedeem ? Math.max(stats.holdShares - deltaShares, 0) : stats.holdShares + deltaShares;
+            el.textContent = stats.concentrationText + ' → ' + (hold / parent.outstandingShares * 100).toFixed(2) + '%';
         }
 
         function onTradeTypeChange() {
@@ -719,6 +760,7 @@
             var type = document.getElementById('tradeType').value;
             updateSubscribeErpVisibility(type);
             renderFlowNote(type);
+            updateAbsTradeExpectedConc();
         }
 
         // 交易流程说明（仅赎回展示7节点流程；申购不展示流程说明，整个板块隐藏）
@@ -879,6 +921,7 @@
                 el.value = Math.round(v * conv * f) / f;
             }
             _iborOnInput(key);
+            updateAbsTradeExpectedConc();
         }
 
         function _iborOnInput(changedKey) {
@@ -959,7 +1002,7 @@
                 html += '<div class="tip-item"><span class="' + (check1Pass ? 'tip-pass' : 'tip-fail') + '">' + (check1Pass ? '✓' : '✗') + '</span><span>申报金额 ≤ ' + (plan && plan.parentId ? '母产品' : '') + '计划剩余额度（' + fmtMoney(remainAmount) + '）</span></div>';
                 if (plan && plan.parentId && detail) {
                     var childPass = amount <= childRemaining;
-                    html += '<div class="tip-item"><span class="' + (childPass ? 'tip-pass' : 'tip-fail') + '">' + (childPass ? '✓' : '✗') + '</span><span>申报金额 ≤ 子档计划剩余额度（' + fmtMoney(childRemaining) + '）</span></div>';
+                    html += '<div class="tip-item"><span class="' + (childPass ? 'tip-pass' : 'tip-fail') + '">' + (childPass ? '✓' : '✗') + '</span><span>申报金额 ≤ 子产品计划剩余额度（' + fmtMoney(childRemaining) + '）</span></div>';
                 }
             }
 
