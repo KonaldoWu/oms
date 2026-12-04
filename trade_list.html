@@ -649,9 +649,11 @@
             var at = product.assetType || '';
             var child = product;
             var parent = child.parentId ? getParentProduct(child.parentId) : null;
+            var singleStructured = isSingleStructuredProduct(child);
             var parentStats = parent ? getParentStats(parent.id) : null;
+            var concStats = parentStats || (singleStructured ? getProductConcentrationStats(child) : null);
             var plan = getApprovedPlanOf(product.id);
-            var planDetail = (plan && parent) ? getPlanProductDetail(plan, product.id) : null;
+            var planDetail = (plan && (parent || singleStructured)) ? getPlanProductDetail(plan, product.id) : null;
             var parentPlanTotal = (plan && parent) ? (plan.totalAmount || 0) : null;
             var parentPlanUsed = (plan && parent) ? (plan.usedAmount || 0) : null;
             var parentPlanRemain = parentPlanTotal != null ? Math.max(parentPlanTotal - parentPlanUsed, 0) : null;
@@ -679,26 +681,41 @@
                     ['担保人', product.guarantor]
                 ]);
             } else if (at === 'ABS(中保登)' || at === '结构化产品') {
+                var scaleFields = singleStructured
+                    ? [['产品初始发行规模', child.initialIssueSize != null ? fmtMoney(child.initialIssueSize) : '']]
+                    : [['子产品投资规模', child.totalScale ? fmtMoney(child.totalScale) : ''],
+                       ['母产品初始发行规模', parent && parent.initialIssueSize != null ? fmtMoney(parent.initialIssueSize) : '']];
+                var planFields = [];
+                if (parent) {
+                    planFields = [
+                        ['母产品计划总额度', parentPlanTotal != null ? fmtMoney(parentPlanTotal) : ''],
+                        ['母产品计划已用额度', parentPlanUsed != null ? fmtMoney(parentPlanUsed) : ''],
+                        ['母产品计划剩余额度', parentPlanRemain != null ? fmtMoney(parentPlanRemain) : ''],
+                        ['子产品计划额度', childPlanAmount != null ? fmtMoney(childPlanAmount) : ''],
+                        ['子产品计划已用额度', childPlanUsed != null ? fmtMoney(childPlanUsed) : ''],
+                        ['子产品计划剩余额度', childPlanRemain != null ? fmtMoney(childPlanRemain) : '']
+                    ];
+                } else if (singleStructured) {
+                    planFields = [
+                        ['计划总额度', childPlanAmount != null ? fmtMoney(childPlanAmount) : ''],
+                        ['计划已用额度', childPlanUsed != null ? fmtMoney(childPlanUsed) : ''],
+                        ['计划剩余额度', childPlanRemain != null ? fmtMoney(childPlanRemain) : '']
+                    ];
+                }
                 fields = fields.concat([
                     ['交易市场', parent ? parent.tradeMarket : child.tradeMarket],
                     ['开始日期', parent ? (parent.startDate || child.startDate || child.establishDate) : (child.startDate || child.establishDate)],
                     ['预计到期日', child.expireDate],
                     ['实际到期日', child.actualMaturityDate],
-                    ['面值', child.faceValue],
-                    ['子产品投资规模', child.totalScale ? fmtMoney(child.totalScale) : ''],
-                    ['母产品初始发行规模', parent && parent.initialIssueSize != null ? fmtMoney(parent.initialIssueSize) : ''],
+                    ['面值', child.faceValue]
+                ]).concat(scaleFields).concat([
                     ['当前持仓金额', child.holdAmount != null ? fmtMoney(child.holdAmount) : ''],
-                    ['当前集中度', parentStats ? parentStats.concentrationText : ''],
-                    ['母产品计划总额度', parentPlanTotal != null ? fmtMoney(parentPlanTotal) : ''],
-                    ['母产品计划已用额度', parentPlanUsed != null ? fmtMoney(parentPlanUsed) : ''],
-                    ['母产品计划剩余额度', parentPlanRemain != null ? fmtMoney(parentPlanRemain) : ''],
-                    ['子产品计划额度', childPlanAmount != null ? fmtMoney(childPlanAmount) : ''],
-                    ['子产品计划已用额度', childPlanUsed != null ? fmtMoney(childPlanUsed) : ''],
-                    ['子产品计划剩余额度', childPlanRemain != null ? fmtMoney(childPlanRemain) : ''],
+                    ['当前集中度', concStats ? concStats.concentrationText : '']
+                ]).concat(planFields).concat([
                     ['信用评级', child.creditRating],
                     ['原始权益人', parent ? parent.originator : child.originator],
                     ['基础资产类型', parent ? parent.underlyingAssetType : child.underlyingAssetType],
-                    ['产品层级', child.trancheLevel],
+                    ['产品层级', singleStructured ? '单产品' : child.trancheLevel],
                     ['预期年化收益率(%)', child.annualYield]
                 ]);
             } else if (at === '碳金融' || at === '碳金融业务') {
@@ -726,9 +743,9 @@
                 html += '<div class="form-group"><label>' + f[0] + '</label><input type="text" value="' + String(v).replace(/"/g, '&quot;') + '" readonly style="background:var(--border-light);cursor:not-allowed;"></div>';
             });
             html += '</div>';
-            if (parent) {
+            if (parent || singleStructured) {
                 html += '<div style="margin-top:10px;padding:10px 12px;background:#F0F7FF;border:1px solid #BFDBFE;border-radius:6px;font-size:12px;color:#1D4ED8;line-height:1.9;">'
-                    + '当前集中度：<b>' + (parentStats ? parentStats.concentrationText : '—') + '</b>'
+                    + '当前集中度：<b>' + (concStats ? concStats.concentrationText : '—') + '</b>'
                     + '　｜　<span id="absTradeExpectedConcLabel">预计申购后集中度（参考）：</span><b id="absTradeExpectedConc">-</b>'
                     + '<br><span style="color:#64748B;">集中度 = 本行持有份额合计 ÷ 产品当前存续总份额；预计值仅参考，实际值在成交确认并更新持有份额后重算。</span></div>';
             }
@@ -741,18 +758,17 @@
             var el = document.getElementById('absTradeExpectedConc');
             if (!el) return;
             var product = getSelectedProduct();
-            var parent = product && product.parentId ? getParentProduct(product.parentId) : null;
-            var stats = product && product.parentId ? getParentStats(product.parentId) : null;
+            var stats = getProductConcentrationStats(product);
             var typeEl = document.getElementById('tradeType');
             var isRedeem = typeEl && typeEl.value === '赎回';
             var labelEl = document.getElementById('absTradeExpectedConcLabel');
             if (labelEl) labelEl.textContent = '预计' + (isRedeem ? '赎回' : '申购') + '后集中度（参考）：';
-            if (!parent || !stats || !(parent.outstandingShares > 0)) { el.textContent = '—'; return; }
+            if (!stats || !(stats.outstandingShares > 0)) { el.textContent = '—'; return; }
             var amount = getTradeAmount();
             if (isNaN(amount) || amount < 0) amount = 0;
             var deltaShares = amount / (stats.faceValue || 100) / 10000;
             var hold = isRedeem ? Math.max(stats.holdShares - deltaShares, 0) : stats.holdShares + deltaShares;
-            el.textContent = stats.concentrationText + ' → ' + (hold / parent.outstandingShares * 100).toFixed(2) + '%';
+            el.textContent = stats.concentrationText + ' → ' + (hold / stats.outstandingShares * 100).toFixed(2) + '%';
         }
 
         function onTradeTypeChange() {

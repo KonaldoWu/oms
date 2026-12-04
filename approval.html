@@ -828,17 +828,18 @@
             var html = '';
             (productIds || []).forEach(function(pid) {
                 var p = PRODUCTS.find(function(x) { return x.id === pid; });
-                if (!p || !p.parentId) return;
-                var parent = getParentProduct(p.parentId);
-                var stats = getParentStats(p.parentId);
-                if (!parent || !stats) return;
+                var singleStructured = isSingleStructuredProduct(p);
+                if (!p || (!p.parentId && !singleStructured)) return;
+                var parent = p.parentId ? getParentProduct(p.parentId) : null;
+                var stats = p.parentId ? getParentStats(p.parentId) : getProductConcentrationStats(p);
+                if (p.parentId && (!parent || !stats)) return;
                 var stored = owner && owner.parentSubmitData;
                 var submitted = stored ? (stored.parentId ? stored : stored[p.id]) : null;
-                html += '<div class="detail-section-title">母产品信息：' + parent.name + ' / ' + (p.trancheLevel || p.shortName) + '</div>';
+                html += '<div class="detail-section-title">' + (parent ? '母产品信息：' + parent.name + ' / ' + (p.trancheLevel || p.shortName) : '单产品信息：' + p.name) + '</div>';
                 html += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
                 html += _infoItem('内部编码', p.hengtaiCode);
-                html += _infoItem('当前初始发行规模(元)', formatMoneyFull(parent.initialIssueSize));
-                html += _infoItem('当前产品当前存续总份额', formatShares(parent.outstandingShares));
+                html += _infoItem('当前初始发行规模(元)', formatMoneyFull(parent ? parent.initialIssueSize : p.initialIssueSize));
+                html += _infoItem('当前产品当前存续总份额', formatShares(parent ? parent.outstandingShares : p.outstandingShares));
                 html += _infoItem('当前我方持有份额合计', formatShares(stats.holdShares));
                 html += _infoItem('当前我方持仓金额(元)', formatMoneyFull(stats.holdAmount));
                 html += _infoItem('当前集中度', stats.concentrationText);
@@ -864,6 +865,8 @@
             var parentId = plan.parentId || (firstProduct && firstProduct.parentId);
             var parent = parentId ? getParentProduct(parentId) : null;
             var parentStats = parent ? getParentStats(parent.id) : null;
+            var singlePlanProduct = firstProduct && isSingleStructuredProduct(firstProduct) ? firstProduct : null;
+            var singlePlanStats = singlePlanProduct ? getProductConcentrationStats(singlePlanProduct) : null;
             var submitted = null;
             if (plan.parentSubmitData) {
                 if (plan.parentSubmitData.parentId) {
@@ -886,8 +889,15 @@
             html += '<div class="detail-info-item"><div class="info-label">计划书文件</div><div class="info-value">' + planFileVal + '</div></div>';
             html += _infoItem('总额度（自动汇总）', formatMoney(plan.totalAmount) + ' 元');
             html += _infoItem('计划申购金额(元)', plan.subscribeAmount !== undefined && plan.subscribeAmount !== null && plan.subscribeAmount !== '' ? formatMoneyFull(plan.subscribeAmount) : '—');
-            html += _infoItem('母产品', parent ? parent.name : '—');
-            html += _infoItem('当前集中度', parentStats ? parentStats.concentrationText : '—');
+            if (singlePlanProduct) {
+                html += _infoItem('产品结构', '单产品（无优先级分档）');
+                html += _infoItem('产品初始发行规模(元)', formatMoneyFull(singlePlanProduct.initialIssueSize));
+                html += _infoItem('产品当前存续总份额', formatShares(singlePlanProduct.outstandingShares));
+                html += _infoItem('当前集中度', singlePlanStats ? singlePlanStats.concentrationText : '—');
+            } else {
+                html += _infoItem('母产品', parent ? parent.name : '—');
+                html += _infoItem('当前集中度', parentStats ? parentStats.concentrationText : '—');
+            }
             html += _infoItem('提交时间', plan.submitTime || plan.createTime);
             html += _infoItem('备注', plan.remark, true);
             html += '</div>';
@@ -920,11 +930,14 @@
             if (!p) return '';
             var parent = p.parentId ? getParentProduct(p.parentId) : null;
             var parentStats = parent ? getParentStats(parent.id) : null;
+            var singleStructured = isSingleStructuredProduct(p);
+            var concStats = parentStats || (singleStructured ? getProductConcentrationStats(p) : null);
             var html = '<div class="detail-section-title">产品入池信息（表单提交字段）</div>';
             html += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
             // 基础信息（所有账套类型通用）
             html += _infoItem('产品名称', p.name);
             if (parent) html += _infoItem('母产品', parent.name);
+            else if (singleStructured) html += _infoItem('产品结构', '单产品（无优先级分档）');
             html += _infoItem('产品简称', p.shortName);
             html += _infoItem('内部编码', p.hengtaiCode);
             html += _infoItem('外部编码', p.externalCode);
@@ -947,6 +960,11 @@
                 specific.push(['集中度', parentStats.concentrationText]);
                 specific.push(['产品当前存续总份额', formatShares(parentStats.outstandingShares)]);
                 specific.push(['我方持有份额合计', formatShares(parentStats.holdShares)]);
+            } else if (singleStructured) {
+                specific.push(['产品初始发行规模(元)', formatMoneyFull(p.initialIssueSize)]);
+                specific.push(['集中度', concStats ? concStats.concentrationText : '—']);
+                specific.push(['产品当前存续总份额', formatShares(p.outstandingShares)]);
+                specific.push(['我方持有份额合计', formatShares(getProductHoldShares(p))]);
             }
             if (parent ? parent.manager : p.manager) specific.push(['管理人', parent ? parent.manager : p.manager]);
             if (p.faceValue) specific.push(['面值', p.faceValue]);
@@ -958,6 +976,7 @@
             if (parent ? parent.originator : p.originator) specific.push(['原始权益人', parent ? parent.originator : p.originator]);
             if (parent ? parent.underlyingAssetType : p.underlyingAssetType) specific.push(['基础资产类型', parent ? parent.underlyingAssetType : p.underlyingAssetType]);
             if (p.trancheLevel) specific.push(['产品层级', p.trancheLevel]);
+            else if (singleStructured) specific.push(['产品层级', '单产品']);
             if (p.annualYield !== null && p.annualYield !== undefined && p.annualYield !== '') specific.push(['预期年化收益率', p.annualYield + '%']);
             if (p.regionalMarket) specific.push(['交易所', p.regionalMarket]);
             if (p.counterpartyIbor) specific.push(['对手方(iBor)', p.counterpartyIbor]);

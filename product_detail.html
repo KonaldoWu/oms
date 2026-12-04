@@ -321,13 +321,17 @@
         function renderHeader() {
             var p = currentProduct;
             document.getElementById('pageTitle').textContent = p.name;
-            document.getElementById('pageSubtitle').textContent = p.id + ' · ' + p.assetType + ' · ' + p.productType;
+            document.getElementById('pageSubtitle').textContent = p.id + ' · ' + p.assetType + ' · ' + p.productType + (isSingleStructuredProduct(p) ? ' · 单产品' : '');
             document.getElementById('statusBadge').innerHTML = '<span class="status-badge ' + getStatusClass(p.status) + '">' + p.status + '</span>';
             var actions = '';
             if (_canEditProduct && !_isReadOnly) {
-                if (p.parentId) actions += '<button class="btn btn-primary btn-sm" onclick="openParentEditModal()">编辑母产品</button>';
-                if (p.status === '无计划' && p.parentId) actions += '<button class="btn btn-ghost btn-sm" onclick="location.href=\'product.html?editId=' + p.id + '\'">编辑子产品</button>';
-                if (p.status === '无计划' && !p.parentId) actions += '<button class="btn btn-ghost btn-sm" onclick="openEditModal()">编辑</button>';
+                if (isSingleStructuredProduct(p)) {
+                    actions += '<button class="btn btn-ghost btn-sm" onclick="location.href=\'product.html?editId=' + p.id + '\'">编辑</button>';
+                } else {
+                    if (p.parentId) actions += '<button class="btn btn-primary btn-sm" onclick="openParentEditModal()">编辑母产品</button>';
+                    if (p.status === '无计划' && p.parentId) actions += '<button class="btn btn-ghost btn-sm" onclick="location.href=\'product.html?editId=' + p.id + '\'">编辑子产品</button>';
+                    if (p.status === '无计划' && !p.parentId) actions += '<button class="btn btn-ghost btn-sm" onclick="openEditModal()">编辑</button>';
+                }
             }
             document.getElementById('detailActions').innerHTML = actions;
         }
@@ -336,6 +340,8 @@
             var p = currentProduct;
             var parent = p.parentId ? getParentProduct(p.parentId) : null;
             var parentStats = parent ? getParentStats(parent.id) : null;
+            var singleStructured = isSingleStructuredProduct(p);
+            var concStats = parentStats || (singleStructured ? getProductConcentrationStats(p) : null);
             // 子产品详情：共用信息来源提示，修改统一到母产品详情
             var sharedTipEl = document.getElementById('sharedInfoTip');
             if (sharedTipEl) {
@@ -360,6 +366,7 @@
             var archiveFields = [
                 { label: '内部编码', value: val(p.hengtaiCode) },
                 { label: '产品名称', value: val(p.name) },
+                { label: '产品结构', value: singleStructured ? '单产品（无优先级分档）' : (parent ? '母产品 + 子档' : '-') },
                 { label: '母产品', value: parent ? val(parent.name) : '-' },
                 { label: '产品简称', value: val(p.shortName) },
                 { label: '外部编码', value: val(p.externalCode) },
@@ -390,11 +397,14 @@
                 scaleFields.push({ label: '母产品初始发行规模', value: formatMoney(parent.initialIssueSize) });
                 scaleFields.push({ label: '产品当前存续总份额', value: formatShares(parent.outstandingShares) });
                 scaleFields.push({ label: '子产品投资规模', value: p.totalScale ? formatMoney(p.totalScale) : '-' });
+            } else if (singleStructured) {
+                scaleFields.push({ label: '初始发行规模', value: p.initialIssueSize ? formatMoney(p.initialIssueSize) : '-' });
+                scaleFields.push({ label: '产品当前存续总份额', value: p.outstandingShares ? formatShares(p.outstandingShares) : '-' });
             } else {
                 scaleFields.push({ label: '产品总规模', value: p.totalScale ? formatMoney(p.totalScale) : '-' });
             }
             scaleFields = scaleFields.concat([
-                { label: '本行持有份额', value: parent ? formatShares(getProductHoldShares(p)) : '-' },
+                { label: '本行持有份额', value: (parent || singleStructured) ? formatShares(getProductHoldShares(p)) : '-' },
                 { label: '单位净值', value: p.nav ? p.nav.toFixed(4) : '-' },
                 { label: '持仓金额', value: p.holdAmount ? formatMoney(p.holdAmount) : '-' },
                 { label: '计划额度', value: p.planAmount ? formatMoney(p.planAmount) : '-' },
@@ -422,8 +432,8 @@
                 { label: '币种', value: p.currency === 'CNY' ? '人民币' : val(p.currency) },
                 { label: '信用评级', value: val(p.creditRating) },
                 { label: '基础资产类型', value: parent ? val(parent.underlyingAssetType) : val(p.underlyingAssetType) },
-                { label: '产品层级', value: val(p.trancheLevel) },
-                { label: '集中度', value: parentStats ? parentStats.concentrationText + '（本行持有份额 ÷ 产品当前存续总份额）' : (p.concentration ? p.concentration + '%' : '-') },
+                { label: '产品层级', value: singleStructured ? '单产品' : val(p.trancheLevel) },
+                { label: '集中度', value: concStats ? concStats.concentrationText + '（本行持有份额 ÷ 产品当前存续总份额）' : (p.concentration ? p.concentration + '%' : '-') },
                 { label: '预期年化收益率', value: p.annualYield !== null && p.annualYield !== undefined && p.annualYield !== '' ? p.annualYield + '%' : '-' },
                 { label: '交易所', value: val(p.regionalMarket) },
                 { label: '科目映射', value: val(p.accountMapping) }

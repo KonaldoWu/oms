@@ -173,11 +173,20 @@ function _adRenderApprovalDetail(a) {
             var planParentId = plan.parentId || (firstPlanProduct && firstPlanProduct.parentId);
             var planParent = planParentId ? getParentProduct(planParentId) : null;
             var planParentStats = planParent ? getParentStats(planParent.id) : null;
+            var singlePlanProduct = firstPlanProduct && isSingleStructuredProduct(firstPlanProduct) ? firstPlanProduct : null;
+            var singlePlanStats = singlePlanProduct ? getProductConcentrationStats(singlePlanProduct) : null;
             body += '<div class="detail-section-title">计划书申请信息</div>';
             body += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">';
             body += '<div class="detail-info-item"><div class="info-label">总额度</div><div class="info-value">' + _adFmtPM(plan.totalAmount) + ' 元</div></div>';
-            body += '<div class="detail-info-item"><div class="info-label">母产品</div><div class="info-value">' + (planParent ? planParent.name : '—') + '</div></div>';
-            body += '<div class="detail-info-item"><div class="info-label">当前集中度</div><div class="info-value">' + (planParentStats ? planParentStats.concentrationText : '—') + '</div></div>';
+            if (singlePlanProduct) {
+                body += '<div class="detail-info-item"><div class="info-label">产品结构</div><div class="info-value">单产品（无优先级分档）</div></div>';
+                body += '<div class="detail-info-item"><div class="info-label">产品初始发行规模</div><div class="info-value">' + _adFmtPM(singlePlanProduct.initialIssueSize) + ' 元</div></div>';
+                body += '<div class="detail-info-item"><div class="info-label">产品当前存续总份额</div><div class="info-value">' + formatShares(singlePlanProduct.outstandingShares) + '</div></div>';
+                body += '<div class="detail-info-item"><div class="info-label">当前集中度</div><div class="info-value">' + (singlePlanStats ? singlePlanStats.concentrationText : '—') + '</div></div>';
+            } else {
+                body += '<div class="detail-info-item"><div class="info-label">母产品</div><div class="info-value">' + (planParent ? planParent.name : '—') + '</div></div>';
+                body += '<div class="detail-info-item"><div class="info-label">当前集中度</div><div class="info-value">' + (planParentStats ? planParentStats.concentrationText : '—') + '</div></div>';
+            }
             planDetails.forEach(function(d) {
                 var product = PRODUCTS.find(function(p) { return p.id === d.id; });
                 var productName = getProductDisplayName(product) || (product ? (product.shortName || product.name) : d.id);
@@ -356,7 +365,7 @@ function _adRenderDividendDetail(a) {
         body += '<option value="">请选择关联产品</option>';
         _adDvEligibleProducts().forEach(function(p) {
             var parent = p.parentId ? getParentProduct(p.parentId) : null;
-            var label = parent ? parent.name + ' / ' + (p.trancheLevel || p.shortName) + ' / ' + p.hengtaiCode : p.name;
+            var label = parent ? parent.name + ' / ' + (p.trancheLevel || p.shortName) + ' / ' + p.hengtaiCode : p.name + (isSingleStructuredProduct(p) ? '（单产品）' : '');
             body += '<option value="' + p.id + '">' + label + '（持仓金额 ' + _adFmtPM(p.holdAmount) + ' 元）</option>';
         });
         body += '</select></div>';
@@ -435,8 +444,9 @@ function onAdDvProductChange() {
     var tip = document.getElementById('adDivMatchHoldTip');
     if (!prod) { if (tip) tip.innerHTML = ''; updateAdDvCheckTip(); return; }
     var parent = prod.parentId ? getParentProduct(prod.parentId) : null;
-    var stats = parent ? getParentStats(parent.id) : null;
-    var parentText = parent && stats ? '母产品：' + parent.name + '；当前集中度 ' + stats.concentrationText + '；' : '';
+    var stats = parent ? getParentStats(parent.id) : (isSingleStructuredProduct(prod) ? getProductConcentrationStats(prod) : null);
+    var parentText = parent && stats ? '母产品：' + parent.name + '；当前集中度 ' + stats.concentrationText + '；'
+        : (isSingleStructuredProduct(prod) && stats ? '单产品；当前集中度 ' + stats.concentrationText + '；' : '');
     if (tip) tip.innerHTML = parentText + '已选产品持仓金额：<b>' + _adFmtPM(prod.holdAmount) + ' 元</b>，内部编码 ' + (prod.hengtaiCode || '-') + ' / 外部编码 ' + (prod.externalCode || '-') + '；纯利息不影响集中度，兑付本金按持仓金额口径冲减且不可超过持仓金额。';
     updateAdDvCheckTip();
 }
@@ -505,15 +515,15 @@ function updateAdDvCheckTip() {
     var concEl = document.getElementById('adDvConcentrationRef');
     if (concEl) {
         var concProd = prod;
-        var concParent = concProd && concProd.parentId ? getParentProduct(concProd.parentId) : null;
-        var concStats = concParent ? getParentStats(concParent.id) : null;
-        if (concParent && concStats && (concParent.outstandingShares || 0) > 0) {
+        var concStats = getProductConcentrationStats(concProd);
+        if (concStats && (concStats.outstandingShares || 0) > 0) {
             var childShares = getProductHoldShares(concProd);
             var isFullRedeem = payP > 0 && payP >= (concProd.holdAmount || 0) - 0.01;
             if (isFullRedeem) {
-                var trancheShares = (concProd.totalScale || 0) / (concProd.faceValue || 100) / 10000;
+                // 有分档：整档兑付时按档位规模扣减分母；单产品：本行份额全部退出时分子分母同步扣减
+                var trancheShares = concProd.parentId ? (concProd.totalScale || 0) / (concProd.faceValue || 100) / 10000 : childShares;
                 var afterHold = Math.max(concStats.holdShares - childShares, 0);
-                var afterOutstanding = Math.max((concParent.outstandingShares || 0) - trancheShares, 0);
+                var afterOutstanding = Math.max((concStats.outstandingShares || 0) - trancheShares, 0);
                 var afterText = afterOutstanding > 0 ? (afterHold / afterOutstanding * 100).toFixed(2) + '%' : '0.00%';
                 concEl.textContent = concStats.concentrationText + ' → ' + afterText;
             } else {

@@ -105,7 +105,9 @@ var PRODUCTS = [
     { id: 'P004', name: '演示-在投-碳金融', shortName: '演示-在投-碳金融', assetType: '碳金融业务', productType: '固收类', accountType: 'XIR_创新金融部碳金融', hengtaiCode: 'CF20260315001', externalCode: '', dept: '创新金融业务总部', group: 'fb账户', expireDate: '2027-03-15', redeemable: true, status: '在投', nav: 1.0000, navDate: '2026-05-20', holdAmount: 5000000, planAmount: 8000000, usedAmount: 5000000, counterparty: 'CP006', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2026-03-15', description: '场景：在投+碳金融', currency: 'CNY', regionalMarket: 'IB 银行间', counterpartyIbor: '上海环境能源交易所', annualYield: 4.2, remark: '', totalSubscribed: 5000000, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 },
     { id: 'P005', name: '演示-无计划-专户', shortName: '演示-无计划-专户', assetType: '专户资管产品', productType: 'FOF', accountType: 'XIR_创新金融部FOF组合1', hengtaiCode: 'XT20250910002', externalCode: '', dept: '创新金融业务总部', group: 'xn账户', expireDate: '', redeemable: true, status: '无计划', nav: 1.0156, navDate: '2026-05-16', holdAmount: 0, planAmount: 0, usedAmount: 0, counterparty: '', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2025-09-10', description: '场景：无计划+可发起新计划', tradeMarket: 'FOF', currency: 'CNY', establishDate: '2025-09-10', manager: '国泰君安证券股份有限公司', remark: '', totalSubscribed: 0, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 },
     { id: 'P006', name: '演示-草稿-专户', shortName: '演示-草稿-专户', assetType: '专户资管产品', productType: '固收类', accountType: 'XIR_创新金融部专户(固收类)', hengtaiCode: 'XT20251105001', externalCode: '', dept: '创新金融业务总部', group: '专户投资组', expireDate: '', redeemable: true, status: '草稿', nav: 1.0000, navDate: '', holdAmount: 0, planAmount: 0, usedAmount: 0, counterparty: '', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2025-11-05', description: '场景：入池信息草稿', totalSubscribed: 0, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 },
-    { id: 'P007', name: '演示-景明普惠金融2号资产支持计划次级', shortName: '演示-在投-ABS-次级', parentId: 'MP001', assetType: 'ABS(中保登)', productType: '非标准资产支持证券', accountType: 'XIR_创新金融部_中保登', hengtaiCode: 'ABS20260519002', externalCode: '1101010902', dept: '创新金融业务总部', group: 'fb账户', expireDate: '2027-06-30', redeemable: true, status: '在投', nav: 1.0000, navDate: '2026-05-17', holdAmount: 2000000, planAmount: 3000000, usedAmount: 2000000, counterparty: 'CP001', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2025-09-10', description: '场景：同一母产品下的次级子档', tradeMarket: '中保登', currency: 'CNY', establishDate: '2025-09-10', startDate: '2025-09-10', actualMaturityDate: '2027-06-30', faceValue: 100, totalScale: 2000000000, creditRating: 'NR', trancheLevel: '次级', annualYield: 0, remark: '', totalSubscribed: 2000000, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 }
+    { id: 'P007', name: '演示-景明普惠金融2号资产支持计划次级', shortName: '演示-在投-ABS-次级', parentId: 'MP001', assetType: 'ABS(中保登)', productType: '非标准资产支持证券', accountType: 'XIR_创新金融部_中保登', hengtaiCode: 'ABS20260519002', externalCode: '1101010902', dept: '创新金融业务总部', group: 'fb账户', expireDate: '2027-06-30', redeemable: true, status: '在投', nav: 1.0000, navDate: '2026-05-17', holdAmount: 2000000, planAmount: 3000000, usedAmount: 2000000, counterparty: 'CP001', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2025-09-10', description: '场景：同一母产品下的次级子档', tradeMarket: '中保登', currency: 'CNY', establishDate: '2025-09-10', startDate: '2025-09-10', actualMaturityDate: '2027-06-30', faceValue: 100, totalScale: 2000000000, creditRating: 'NR', trancheLevel: '次级', annualYield: 0, remark: '', totalSubscribed: 2000000, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 },
+    // 无优先级分档的结构化产品：按单产品建档，不生成母产品，集中度取自身存续总份额
+    { id: 'P008', name: '演示-中保登单产品资产支持计划', shortName: '演示-单产品ABS', structureType: '单产品', assetType: 'ABS(中保登)', productType: '非标准资产支持证券', accountType: 'XIR_创新金融部_中保登', hengtaiCode: 'ABS20251210001', externalCode: '1101010903', dept: '创新金融业务总部', group: 'fb账户', expireDate: '2028-06-30', redeemable: true, status: '在投', nav: 1.0200, navDate: '2026-05-17', holdAmount: 6500000, cleanPrice: 100.10, planAmount: 10000000, usedAmount: 6500000, counterparty: 'CP001', tradeLimit: 0, accountMapping: '', poolUser: '刘伟', poolTime: '2025-12-10', description: '场景：结构化产品无优先级分档，按单产品建档', tradeMarket: '中保登', currency: 'CNY', establishDate: '2025-12-10', startDate: '2025-12-10', initialIssueSize: 2000000000, outstandingShares: 2000, faceValue: 100, creditRating: 'AA+', annualYield: 4.1, originator: '上海某融资租赁有限公司', underlyingAssetType: '融资租赁债权', manager: '华泰证券资产管理有限公司', remark: '无优先级分档，不生成母子产品', totalSubscribed: 6500000, totalRedeemed: 0, totalPrincipal: 0, totalInterest: 0 }
 ];
 
 // ===== 母产品（结构化 ABS 专项计划）与子档（优先/夹层/次级） =====
@@ -119,6 +121,38 @@ function getParentProduct(parentId) {
 }
 function getChildProducts(parentId) {
     return PRODUCTS.filter(function(p) { return p.parentId === parentId; });
+}
+
+// 结构化产品：账套大类为“结构化（保交所）”
+function isStructuredProduct(product) {
+    return !!product && getAccountCategory(product.accountType) === '结构化（保交所）';
+}
+
+// 无优先级分档的结构化产品：按单产品建档，不关联母产品
+function isSingleStructuredProduct(product) {
+    return !!product && !product.parentId && product.structureType === '单产品' && isStructuredProduct(product);
+}
+
+// 产品集中度：有分档取母产品汇总，单产品取自身字段，其他返回 null
+function getProductConcentrationStats(product) {
+    if (!product) return null;
+    if (product.parentId) return getParentStats(product.parentId);
+    if (!isSingleStructuredProduct(product)) return null;
+    var holdShares = getProductHoldShares(product);
+    var outstandingShares = Number(product.outstandingShares) || 0;
+    var stats = {
+        holdAmount: product.holdAmount || 0,
+        holdShares: holdShares,
+        outstandingShares: outstandingShares,
+        faceValue: Number(product.faceValue) || 100,
+        concentration: null,
+        concentrationText: '—'
+    };
+    if (outstandingShares > 0) {
+        stats.concentration = holdShares / outstandingShares * 100;
+        stats.concentrationText = stats.concentration.toFixed(2) + '%';
+    }
+    return stats;
 }
 
 // 本行持有份额（万份）：优先取手工份额，否则按持仓金额 ÷ 面值折算
@@ -158,7 +192,7 @@ function getParentStats(parentId) {
 
 function getProductDisplayName(product) {
     if (!product) return '';
-    if (!product.parentId) return product.shortName || product.name || '';
+    if (!product.parentId) return (product.shortName || product.name || '') + (isSingleStructuredProduct(product) ? '（单产品）' : '');
     var parent = getParentProduct(product.parentId);
     if (!parent) return product.name || product.shortName || '';
     return parent.name + ' / ' + (product.trancheLevel || product.shortName || '-') + ' / ' + (product.hengtaiCode || '-');
@@ -248,6 +282,8 @@ var PLANS = [
     { id: 'TP20260515001', name: '2026年5月ABS专项投资计划', parentId: 'MP001', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 15000000, subscribeAmount: 15000000, usedAmount: 8000000, status: '待审批', creator: '张明', createTime: '2026-05-15 09:30', submitTime: '2026-05-15 09:30', file: 'ABS专项投资计划书.docx', products: ['P003', 'P007'], productDetails: [{ id: 'P003', amount: 10000000, usedAmount: 8000000, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }, { id: 'P007', amount: 5000000, usedAmount: 0, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }], remark: '场景：母产品整体申请，优先A级与次级分别控制额度' },
     // 演示用：结构化母子产品已通过计划，支撑 ABS 子产品申购/赎回审批中心样例
     { id: 'TP20260915001', name: '2026年9月ABS母子产品投资计划', parentId: 'MP001', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 15000000, subscribeAmount: 15000000, usedAmount: 8000000, status: '已通过', creator: '张明', createTime: '2026-09-15 09:00', submitTime: '2026-09-15 09:30', file: 'ABS母子产品投资计划书.docx', products: ['P003', 'P007'], productDetails: [{ id: 'P003', amount: 10000000, usedAmount: 8000000, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }, { id: 'P007', amount: 5000000, usedAmount: 0, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '2年' }], remark: '场景：结构化母子产品已通过计划，可发起 ABS 子产品申购/赎回' },
+    // 演示用：无优先级分档的结构化单产品已通过计划，支撑单产品申购/赎回
+    { id: 'TP20251210001', name: '2025年12月单产品ABS投资计划', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 10000000, usedAmount: 6500000, status: '已通过', creator: '张明', createTime: '2025-12-10 09:30', submitTime: '2025-12-10 09:30', file: '单产品ABS投资计划书.docx', products: ['P008'], productDetails: [{ id: 'P008', amount: 10000000, usedAmount: 6500000, direction: '申购', operationMode: '封闭式', investMode: '直销', holdPeriod: '3年' }], remark: '场景：结构化单产品（无优先级分档）计划' },
     { id: 'TP20260518001', name: '2026年5月FICC固收投资计划', dept: 'FICC固定收益业务总部', group: '理财投资组', trader: '赵丽', totalAmount: 25000000, usedAmount: 0, status: '已驳回', creator: '王强', createTime: '2026-05-18 10:00', submitTime: '', file: 'FICC固收投资计划书.pdf', products: ['P002'], productDetails: [{ id: 'P002', amount: 25000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '1年' }], remark: '场景：已驳回' },
     { id: 'TP20260520001', name: '2026年5月碳金融投资计划', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 5000000, usedAmount: 0, status: '已终止', creator: '张明', createTime: '2026-05-20 10:00', submitTime: '2026-05-20 10:00', file: '碳金融投资计划书.docx', products: ['P004'], productDetails: [{ id: 'P004', amount: 5000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '3个月' }], remark: '场景：已终止' },
     { id: 'TP20260601001', name: '2026年6月新计划草稿', dept: '创新金融业务总部', group: '专户投资组', trader: '李华', totalAmount: 5000000, usedAmount: 0, status: '草稿', creator: '张明', createTime: '2026-06-01 09:00', submitTime: '', file: '新计划草稿.docx', products: ['P005'], productDetails: [{ id: 'P005', amount: 5000000, direction: '申购', operationMode: '开放式', investMode: '代销', holdPeriod: '6个月' }], remark: '场景：草稿未提交' },
@@ -307,6 +343,8 @@ var APPROVALS = [
     { id: 'APR20260911001', type: '投资计划书审批', object: 'TP20260911001', objectName: '2026年演示-预填完整投资计划', applicant: '张明', applyTime: '', status: '草稿', steps: [{title: '投资经理提交', user: '张明', time: '', status: '待处理'}, {title: '风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门负责人审批', user: '孙磊', time: '', status: '待处理'}] },
     // 演示用：结构化母子产品已通过计划（对应 TP20260915001）
     { id: 'APR20260915001', type: '投资计划书审批', object: 'TP20260915001', objectName: '2026年9月ABS母子产品投资计划', applicant: '张明', applyTime: '2026-09-15 09:30', status: '已通过', steps: [{title: '投资经理提交', user: '张明', time: '2026-09-15 09:30', status: '已完成'}, {title: '风控审批', user: '刘伟', time: '2026-09-15 14:00', status: '已完成'}, {title: '部门负责人审批', user: '孙磊', time: '2026-09-15 16:30', status: '已完成'}] },
+    // 演示用：结构化单产品已通过计划（对应 TP20251210001）
+    { id: 'APR20251210001', type: '投资计划书审批', object: 'TP20251210001', objectName: '2025年12月单产品ABS投资计划', applicant: '张明', applyTime: '2025-12-10 09:30', status: '已通过', steps: [{title: '投资经理提交', user: '张明', time: '2025-12-10 09:30', status: '已完成'}, {title: '风控审批', user: '刘伟', time: '2025-12-10 14:00', status: '已完成'}, {title: '部门负责人审批', user: '孙磊', time: '2025-12-10 16:30', status: '已完成'}] },
     // ===== 产品入池审批（一条已通过、一条审批中） =====
     { id: 'APR20260519001', type: '产品入池审批', object: 'P003', objectName: '演示-在投-ABS', applicant: '刘伟', applyTime: '2026-05-19 09:00', status: '已通过', steps: [{title: '风控提交', user: '刘伟', time: '2026-05-19 09:00', status: '已完成'}, {title: '入池生效', user: '系统', time: '2026-05-19 09:05', status: '已完成'}] },
     { id: 'APR20260521002', type: '产品入池审批', object: 'P005', objectName: '演示-无计划-专户', applicant: '刘伟', applyTime: '2026-05-21 10:00', status: '审批中', steps: [{title: '风控提交', user: '刘伟', time: '2026-05-21 10:00', status: '已完成'}, {title: '入池生效', user: '系统', time: '', status: '当前'}] },

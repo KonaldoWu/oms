@@ -236,6 +236,16 @@
                     { l: '母产品名称', v: parent ? parent.name : '-' },
                     { l: '当前集中度', v: parentStats ? parentStats.concentrationText : '—' }
                 ]);
+            } else {
+                var firstPlanProduct = (plan.productDetails && plan.productDetails.length ? PRODUCTS.find(function(x) { return x.id === plan.productDetails[0].id; }) : null)
+                    || (plan.products && plan.products.length ? PRODUCTS.find(function(x) { return x.id === plan.products[0]; }) : null);
+                if (firstPlanProduct && isSingleStructuredProduct(firstPlanProduct)) {
+                    var singleStats = getProductConcentrationStats(firstPlanProduct);
+                    rows.push([
+                        { l: '产品结构', v: '单产品（无优先级分档）' },
+                        { l: '当前集中度', v: singleStats ? singleStats.concentrationText : '—' }
+                    ]);
+                }
             }
             rows.push(
                 [{ l: '交易员', v: plan.trader || '-' }, { l: '投资经理', v: plan.creator || '-' }, { l: '创建人', v: plan.creator || '-' }],
