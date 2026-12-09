@@ -36,6 +36,13 @@
         .input-suffix { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 12px; pointer-events: none; }
         .btn-group { display: flex; gap: 8px; justify-content: flex-end; }
         .btn-group .btn { min-width: 90px; }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn:disabled:hover { border-color: var(--border); color: var(--text-secondary); background: transparent; }
+        /* 数据自动填充使用规则 */
+        .auto-fill-rule { margin-top: 12px; padding: 10px 12px; background: #F8FAFC; border: 1px dashed var(--border); border-radius: var(--radius); font-size: 12px; color: var(--text-muted); line-height: 1.7; }
+        .auto-fill-rule-title { font-weight: 600; color: var(--text-secondary); margin-bottom: 2px; }
+        .auto-fill-rule ul { margin: 0; padding-left: 16px; }
+        .autofill-empty { padding: 28px 16px; text-align: center; color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.8; }
 
         /* PRD 下拉组件：可搜索/可编辑下拉（信用评级、基础资产类型、区域市场） */
         .combo-box { position: relative; }
@@ -232,11 +239,59 @@
 
                 <!-- PRD（一）产品入池信息补充：确认账套类型后，展示对应黄色区域字段 -->
                 <div id="fAssetTypeFields"></div>
+
+                <div class="auto-fill-rule">
+                    <div class="auto-fill-rule-title">数据自动填充 / 合同解析使用规则</div>
+                    <ul>
+                        <li>数据自动填充 / 合同解析：无子产品时，需至少填写产品名称或外部编码中的一项；有子产品时，需填写母产品名称及全部子产品层级。</li>
+                        <li>合同解析：仅支持 XIR_创新金融部_中保登、XIR_创新金融部_非标账套。</li>
+                        <li>检索结果经人工勾选并应用后，自动填充至当前产品入池页面。</li>
+                    </ul>
+                </div>
             </div>
             <div class="modal-footer">
+                <div style="margin-right:auto;display:flex;gap:8px;">
+                    <button class="btn btn-ghost" id="btnContractParse" onclick="openContractParseModal()" disabled title="仅中保登/非标账套可用">合同解析</button>
+                    <button class="btn btn-ghost" id="btnAutoFill" onclick="openAutoFillModal()" disabled title="请先填写产品名称或外部编码后再使用">数据自动填充</button>
+                </div>
                 <button class="btn btn-ghost" onclick="closeProductModal()">取消</button>
                 <button class="btn btn-ghost" onclick="saveProduct('draft')">保存草稿</button>
                 <button class="btn btn-primary" onclick="saveProduct('submit')">提交入池</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="autoFillModal" class="modal">
+        <div class="modal-content" style="width:860px;max-height:85vh;">
+            <div class="modal-header">
+                <h3 id="autoFillModalTitle">数据自动填充</h3>
+                <button class="btn btn-ghost btn-sm" onclick="closeAutoFillModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+                    <span class="form-hint" id="autoFillSourceHint">数据来源：外部系统（iBor / 中保登）同步数据</span>
+                    <label id="autoFillAllWrap" style="display:inline-flex;align-items:center;gap:6px;font-size:var(--font-size-sm);cursor:pointer;white-space:nowrap;">
+                        <input type="checkbox" id="autoFillAll" checked onchange="toggleAutoFillAll(this.checked)"> 一键勾选
+                    </label>
+                </div>
+                <div class="table-container" id="autoFillTableWrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"></th>
+                                <th style="width:200px;">字段</th>
+                                <th id="autoFillColCurrent">当前值</th>
+                                <th id="autoFillColExternal">外部数据取值</th>
+                            </tr>
+                        </thead>
+                        <tbody id="autoFillTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="autofill-empty" id="autoFillEmpty" style="display:none;"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeAutoFillModal()">取消</button>
+                <button class="btn btn-primary" id="btnAutoFillApply" onclick="applyAutoFill()">应用</button>
             </div>
         </div>
     </div>
@@ -795,12 +850,490 @@
                 window._childEditParentVersion = parent._version || 0;
                 lockStructuredSharedInfo(parent);
             }
+            updateAutoFillBtnState();
             document.getElementById('productModal').style.display = 'block';
         }
 
         function closeProductModal() {
             document.getElementById('productModal').style.display = 'none';
             editingId = null;
+        }
+
+        // ===== 数据自动填充：展示外部数据取值，勾选后回填入池表单 =====
+        var _autoFillRows = [];
+
+        // 外部数据库模拟记录（演示用，实际由外部系统按产品名称/外部编码匹配返回）
+        var AUTO_FILL_EXTERNAL_DB = [
+            {
+                name: '中金-稳享增利1号集合资产管理计划',
+                externalCode: 'EXT-ZH-20261208',
+                accountType: 'XIR_创新金融部专户(固收类)',
+                shortName: '稳享增利1号',
+                hengtaiCode: 'XT20261208001',
+                productType: 'FOF基金',
+                remark: '外部系统同步数据',
+                tradeMarket: '场外市场',
+                currency: 'CNY',
+                establishDate: '2026-11-20',
+                expireDate: '2029-11-19',
+                manager: '中信证券资产管理有限公司',
+                managerCode: 'ZXZQ'
+            },
+            {
+                name: '爱建信托-稳健增利集合资金信托计划',
+                externalCode: 'EXT-XT-20261208',
+                accountType: 'XIR_创新金融部信托计划',
+                shortName: '稳健增利信托',
+                hengtaiCode: 'XT20261208002',
+                productType: '信托计划',
+                remark: '外部系统同步数据',
+                tradeMarket: '银行间',
+                startDate: '2026-10-15',
+                expireDate: '2028-10-14',
+                faceValue: '100',
+                totalScale: '50000',
+                financier: '盐城城投集团有限公司',
+                financierCode: 'YCCT',
+                guarantor: '江苏省信用再担保集团有限公司',
+                guarantorCode: 'JSXYZ',
+                manager: '华泰证券资产管理有限公司',
+                managerCode: 'HTZQ'
+            },
+            {
+                name: '景明普惠金融5号资产支持专项计划',
+                externalCode: 'EXT-ABS-20261208',
+                accountType: 'XIR_创新金融部_中保登',
+                productType: '非标准资产支持证券',
+                remark: '外部系统同步数据',
+                code: 'ABS20261208001',
+                faceValue: '100',
+                initialIssueSize: '3000000000',
+                outstandingShares: '3000',
+                creditRating: 'AA+',
+                manager: '华泰证券资产管理有限公司',
+                startDate: '2026-09-30',
+                expireDate: '2028-09-29',
+                actualMaturityDate: '2028-09-29',
+                annualYield: '3.85',
+                originator: '远东国际融资租赁有限公司',
+                originatorCode: 'YDGJ',
+                underlyingAssetType: '融资租赁款',
+                tradeMarket: '中保登',
+                currency: 'CNY'
+            },
+            {
+                name: '绿色碳资产收益权1号',
+                externalCode: 'EXT-CF-20261208',
+                accountType: 'XIR_创新金融部碳金融',
+                shortName: '碳资产1号',
+                hengtaiCode: 'CF20261208001',
+                productType: '碳金融',
+                remark: '外部系统同步数据',
+                regionalMarket: '上海环境能源交易所',
+                counterparty: '上海环境能源交易所',
+                counterpartyCode: 'SHEEEX',
+                annualYield: '4.2',
+                expireDate: '2027-12-07'
+            }
+        ];
+
+        // 合同解析模拟结果（演示用，实际由本地模型检索合同文本后返回）
+        // 记录中缺失的字段表示“合同中未检索到”
+        var CONTRACT_PARSE_DB = [
+            {
+                name: '景明普惠金融5号资产支持专项计划',
+                externalCode: 'EXT-ABS-20261208',
+                accountType: 'XIR_创新金融部_中保登',
+                productType: '非标准资产支持证券',
+                initialIssueSize: '3000000000',
+                manager: '华泰证券资产管理有限公司',
+                startDate: '2026-09-30',
+                originator: '远东国际融资租赁有限公司',
+                underlyingAssetType: '融资租赁款',
+                tradeMarket: '中保登',
+                currency: 'CNY'
+            },
+            {
+                name: '启元供应链金融1号资产支持专项计划',
+                externalCode: 'EXT-ABS-20261209',
+                accountType: 'XIR_创新金融部_非标',
+                productType: '非标准资产支持证券',
+                initialIssueSize: '1500000000',
+                manager: '国泰君安证券资产管理有限公司',
+                startDate: '2026-11-05',
+                originator: '上海启元供应链管理有限公司',
+                originatorCode: 'SHQY',
+                underlyingAssetType: '应收账款',
+                tradeMarket: '无场所',
+                currency: 'CNY',
+                remark: '合同编号：HT-2026-1105'
+            }
+        ];
+
+        var _sourceDialogMode = 'external'; // external：数据自动填充；contract：合同解析
+
+        function getStructuredHasTranche() {
+            var checked = document.querySelector('input[name="fHasTranche"]:checked');
+            return !checked || checked.value === 'yes';
+        }
+
+        function structuredChildrenAllHaveTranche() {
+            var rows = document.querySelectorAll('#structuredChildRows .structured-child-row');
+            if (!rows.length) return false;
+            for (var i = 0; i < rows.length; i++) {
+                var el = rows[i].querySelector('.child-tranche');
+                if (!el || !el.value.trim()) return false;
+            }
+            return true;
+        }
+
+        // 当前表单用于匹配外部数据的字段：产品名称 + 外部编码
+        function getAutoFillKeyInfo() {
+            var accountType = document.getElementById('fAccountType').value;
+            var category = accountType ? getAccountCategory(accountType) : '';
+            var isStructured = category === '结构化（保交所）';
+            var hasTranche = isStructured ? getStructuredHasTranche() : true;
+            var code = '';
+            if (isStructured && !hasTranche) code = getElVal('fSingleExternalCode');
+            else if (!isStructured) code = getElVal('fExternalCode');
+            return {
+                category: category,
+                isStructured: isStructured,
+                hasTranche: hasTranche,
+                name: getElVal('fName'),
+                code: code
+            };
+        }
+
+        // 规则：产品名称或外部编码至少一项；结构化有分档时需母产品名称 + 所有子产品层级
+        function isAutoFillEligible() {
+            var info = getAutoFillKeyInfo();
+            if (info.isStructured && info.hasTranche) {
+                return info.name !== '' && structuredChildrenAllHaveTranche();
+            }
+            return info.name !== '' || info.code !== '';
+        }
+
+        // 「合同解析」仅中保登/非标账套可用
+        var CONTRACT_PARSE_ACCOUNTS = ['XIR_创新金融部_中保登', 'XIR_创新金融部_非标'];
+
+        function isContractParseAccount(accountType) {
+            return CONTRACT_PARSE_ACCOUNTS.indexOf(accountType) !== -1;
+        }
+
+        function updateAutoFillBtnState() {
+            var btn = document.getElementById('btnAutoFill');
+            if (!btn) return;
+            var info = getAutoFillKeyInfo();
+            var ok = isAutoFillEligible();
+            btn.disabled = !ok;
+            if (ok) {
+                btn.title = '根据产品名称/外部编码匹配外部数据库并填充';
+            } else if (info.isStructured && info.hasTranche) {
+                btn.title = '请填写母产品名称，并为所有子产品填写产品层级后再使用';
+            } else {
+                btn.title = '请先填写产品名称或外部编码后再使用';
+            }
+            updateContractParseBtnState();
+        }
+
+        function updateContractParseBtnState() {
+            var btn = document.getElementById('btnContractParse');
+            if (!btn) return;
+            var available = isContractParseAccount(document.getElementById('fAccountType').value);
+            if (!available) {
+                btn.disabled = true;
+                btn.title = '仅中保登/非标账套可用';
+                return;
+            }
+            var info = getAutoFillKeyInfo();
+            var ok = isAutoFillEligible();
+            btn.disabled = !ok;
+            if (ok) {
+                btn.title = '调用本地模型检索合同字段并显示解析结果';
+            } else if (info.isStructured && info.hasTranche) {
+                btn.title = '请填写母产品名称，并为所有子产品填写产品层级后再使用';
+            } else {
+                btn.title = '请先填写产品名称或外部编码后再使用';
+            }
+        }
+
+        // 输入变化时实时刷新「数据自动填充」按钮可用状态
+        document.addEventListener('input', function(e) {
+            var t = e.target;
+            if (!t) return;
+            if (t.id === 'fName' || t.id === 'fExternalCode' || t.id === 'fSingleExternalCode' ||
+                (t.classList && t.classList.contains('child-tranche'))) {
+                updateAutoFillBtnState();
+            }
+        });
+
+        function findRecordByKeys(db) {
+            var info = getAutoFillKeyInfo();
+            var keys = [info.name, info.code].filter(function(v) { return !!v; })
+                .map(function(v) { return v.trim().toLowerCase(); });
+            if (!keys.length) return null;
+            for (var i = 0; i < db.length; i++) {
+                var rec = db[i];
+                if (rec.name && keys.indexOf(rec.name.toLowerCase()) !== -1) return rec;
+                if (rec.externalCode && keys.indexOf(rec.externalCode.toLowerCase()) !== -1) return rec;
+            }
+            return null;
+        }
+
+        function findAutoFillExternalRecord() {
+            return findRecordByKeys(AUTO_FILL_EXTERNAL_DB);
+        }
+
+        // 合同解析按账套匹配合同，不依赖产品名称/子产品层级
+        function findContractRecord() {
+            var accountType = document.getElementById('fAccountType').value;
+            for (var i = 0; i < CONTRACT_PARSE_DB.length; i++) {
+                if (CONTRACT_PARSE_DB[i].accountType === accountType) return CONTRACT_PARSE_DB[i];
+            }
+            return null;
+        }
+
+        function openAutoFillModal() {
+            openSourceDialog('external');
+        }
+
+        function openContractParseModal() {
+            if (!isContractParseAccount(document.getElementById('fAccountType').value)) return;
+            openSourceDialog('contract');
+        }
+
+        // 数据自动填充 / 合同解析共用同一套交互（字段列表、勾选、一键勾选、应用）
+        function openSourceDialog(mode) {
+            var isContract = mode === 'contract';
+            if (isContract) {
+                if (!isContractParseAccount(document.getElementById('fAccountType').value)) return;
+            }
+            if (!isAutoFillEligible()) {
+                updateAutoFillBtnState();
+                return;
+            }
+            _sourceDialogMode = mode;
+            var info = getAutoFillKeyInfo();
+            var record = isContract ? findContractRecord() : findAutoFillExternalRecord();
+            var applyBtn = document.getElementById('btnAutoFillApply');
+            var tableWrap = document.getElementById('autoFillTableWrap');
+            var emptyEl = document.getElementById('autoFillEmpty');
+            var sourcePrefix = isContract ? '解析来源：本地模型（合同文本检索）' : '数据来源：外部系统（iBor / 中保登）同步数据';
+            document.getElementById('autoFillModalTitle').textContent = isContract ? '合同解析' : '数据自动填充';
+            document.getElementById('autoFillColCurrent').textContent = isContract ? '检索结果' : '当前值';
+            document.getElementById('autoFillColExternal').textContent = isContract ? '合同提取值' : '外部数据取值';
+            if (!record) {
+                _autoFillRows = [];
+                document.getElementById('autoFillSourceHint').textContent = sourcePrefix;
+                document.getElementById('autoFillTableBody').innerHTML = '';
+                tableWrap.style.display = 'none';
+                emptyEl.style.display = 'block';
+                emptyEl.innerHTML = isContract
+                    ? '未找到可解析的合同<br>请确认母产品名称或外部编码是否正确。' +
+                      '<br><span style="font-size:12px;">演示可输入：景明普惠金融5号资产支持专项计划（中保登）或 启元供应链金融1号资产支持专项计划（非标）</span>'
+                    : '未匹配到外部数据<br>请确认填写的产品名称或外部编码是否正确。' +
+                      '<br><span style="font-size:12px;">演示可输入：中金-稳享增利1号集合资产管理计划 / EXT-ZH-20261208</span>';
+                applyBtn.disabled = true;
+                document.getElementById('autoFillAllWrap').style.display = 'none';
+                document.getElementById('autoFillModal').style.display = 'block';
+                return;
+            }
+            var category = getAccountCategory(record.accountType);
+            _autoFillRows = buildAutoFillRows(category, record, record.accountType, info.hasTranche);
+            var foundCount = _autoFillRows.filter(function(r) { return r.hasValue; }).length;
+            document.getElementById('autoFillSourceHint').textContent = sourcePrefix +
+                ' · 匹配账套：' + record.accountType +
+                (isContract ? ' · 可检索到 ' + foundCount + '/' + _autoFillRows.length + ' 个字段' : '');
+            tableWrap.style.display = '';
+            emptyEl.style.display = 'none';
+            applyBtn.disabled = foundCount === 0;
+            document.getElementById('autoFillAllWrap').style.display = 'inline-flex';
+            renderAutoFillTable();
+            document.getElementById('autoFillModal').style.display = 'block';
+        }
+
+        function closeAutoFillModal() {
+            document.getElementById('autoFillModal').style.display = 'none';
+        }
+
+        function buildAutoFillRows(category, ext, currentAccount, hasTranche) {
+            var rows = [];
+            var isStructured = category === '结构化（保交所）';
+            hasTranche = isStructured ? hasTranche !== false : true;
+            function val(id) {
+                var el = document.getElementById(id);
+                return el ? (el.value || '') : '';
+            }
+            function addField(key, label, external, apply, current) {
+                var hasValue = !(external === undefined || external === null || external === '');
+                rows.push({ key: key, label: label, external: hasValue ? String(external) : '', apply: apply, current: current || '', hasValue: hasValue });
+            }
+            function addInputField(key, label, id) {
+                addField(key, label, ext[key], function(v) {
+                    var el = document.getElementById(id);
+                    if (!el) return false;
+                    el.value = v;
+                    return true;
+                }, val(id));
+            }
+            // 账套类型：应用时先切换账套并重建专属字段，再填充其余字段
+            addField('accountType', '账套类型', ext.accountType, function(v) {
+                if (document.getElementById('fAccountType').value === v) return true;
+                setAccountTreeValue(v, false);
+                onAccountTypeChange();
+                return true;
+            }, currentAccount || '');
+
+            addInputField('name', (isStructured && hasTranche) ? '母产品名称' : '产品名称', 'fName');
+            if (!isStructured) {
+                addInputField('shortName', '产品简称', 'fShortName');
+                addInputField('hengtaiCode', '内部编码', 'fHengtaiCode');
+                addInputField('externalCode', '外部编码', 'fExternalCode');
+            }
+            addField('productType', '产品类型', ext.productType, function(v) {
+                var el = document.getElementById('fProductType');
+                if (!el) return false;
+                el.value = v;
+                return true;
+            }, val('fProductType'));
+            addInputField('remark', '备注', 'fRemark');
+
+            if (category === '专户（资管计划）') {
+                addInputField('tradeMarket', '交易市场', 'fTradeMarket');
+                addInputField('currency', '币种', 'fCurrency');
+                addInputField('establishDate', '成立/发行日', 'fEstablishDate');
+                addInputField('expireDate', '预计到期日', 'fExpireDate');
+                addManagerFields(rows, ext);
+            } else if (category === '信托计划') {
+                addInputField('tradeMarket', '交易市场', 'fTradeMarket');
+                addInputField('startDate', '开始日期', 'fStartDate');
+                addInputField('expireDate', '到期日', 'fExpireDate');
+                addInputField('faceValue', '面值', 'fFaceValue');
+                addInputField('totalScale', '产品总规模', 'fTotalScale');
+                addInputField('financier', '融资人', 'fFinancier');
+                addInputField('financierCode', '融资人代码', 'fFinancierCode');
+                addInputField('guarantor', '担保人', 'fGuarantor');
+                addInputField('guarantorCode', '担保人代码', 'fGuarantorCode');
+                addManagerFields(rows, ext);
+            } else if (category === '结构化（保交所）') {
+                if (hasTranche) {
+                    addInputField('initialIssueSize', '初始发行规模（元）', 'fInitialIssueSize');
+                    addInputField('outstandingShares', '产品当前存续总份额（万份）', 'fOutstandingShares');
+                    addInputField('manager', '管理人', 'fStructureManager');
+                    addInputField('startDate', '开始日期', 'fStartDate');
+                    addInputField('originator', '原始权益人', 'fOriginator');
+                    addInputField('originatorCode', '权益人代码', 'fOriginatorCode');
+                    addInputField('underlyingAssetType', '基础资产类型', 'fUnderlyingAssetType');
+                    addInputField('tradeMarket', '交易市场', 'fTradeMarket');
+                    addInputField('currency', '币种', 'fCurrency');
+                } else {
+                    addInputField('code', '内部编码', 'fSingleCode');
+                    addInputField('externalCode', '外部编码', 'fSingleExternalCode');
+                    addInputField('faceValue', '面值（元）', 'fSingleFaceValue');
+                    addInputField('initialIssueSize', '初始发行规模（元）', 'fSingleInitialIssueSize');
+                    addInputField('outstandingShares', '产品当前存续总份额（万份）', 'fSingleOutstandingShares');
+                    addInputField('creditRating', '信用评级', 'fSingleCreditRating');
+                    addInputField('manager', '管理人', 'fSingleManager');
+                    addInputField('startDate', '开始日期', 'fSingleStartDate');
+                    addInputField('expireDate', '预计到期日', 'fSingleExpireDate');
+                    addInputField('actualMaturityDate', '实际到期日', 'fSingleActualMaturityDate');
+                    addInputField('annualYield', '预期年化收益率（%）', 'fSingleAnnualYield');
+                    addInputField('originator', '原始权益人', 'fSingleOriginator');
+                    addInputField('originatorCode', '权益人代码', 'fSingleOriginatorCode');
+                    addInputField('underlyingAssetType', '基础资产类型', 'fSingleUnderlyingAssetType');
+                    addInputField('tradeMarket', '交易市场', 'fSingleTradeMarket');
+                    addInputField('currency', '币种', 'fSingleCurrency');
+                }
+            } else if (category === '碳金融') {
+                addInputField('regionalMarket', '交易所', 'fRegionalMarket');
+                addInputField('counterparty', '交易对手方', 'fCounterparty');
+                addInputField('counterpartyCode', '对手方代码', 'fCounterpartyCode');
+                addInputField('annualYield', '预期年化收益率（%）', 'fAnnualYield');
+                addInputField('expireDate', '预期到期日', 'fExpireDate');
+            }
+            return rows;
+        }
+
+        function addManagerFields(rows, ext) {
+            var nameEl = document.querySelector('#fManagerRows .f-manager-name');
+            var codeEl = document.querySelector('#fManagerRows .f-manager-code');
+            rows.push({
+                key: 'manager', label: '管理人', external: ext.manager || '', current: nameEl ? nameEl.value : '', hasValue: !!ext.manager,
+                apply: function(v) {
+                    var el = document.querySelector('#fManagerRows .f-manager-name');
+                    if (el) { el.value = v; return true; }
+                    if (!document.getElementById('fManagerRows')) return false;
+                    addManagerRow(v, '');
+                    return true;
+                }
+            });
+            rows.push({
+                key: 'managerCode', label: '管理人代码', external: ext.managerCode || '', current: codeEl ? codeEl.value : '', hasValue: !!ext.managerCode,
+                apply: function(v) {
+                    var el = document.querySelector('#fManagerRows .f-manager-code');
+                    if (el) { el.value = v; return true; }
+                    if (!document.getElementById('fManagerRows')) return false;
+                    addManagerRow('', v);
+                    return true;
+                }
+            });
+        }
+
+        function renderAutoFillTable() {
+            var tbody = document.getElementById('autoFillTableBody');
+            var isContract = _sourceDialogMode === 'contract';
+            var html = '';
+            _autoFillRows.forEach(function(r, i) {
+                var thirdCol = isContract
+                    ? (r.hasValue ? '<span style="color:var(--success);">已检索到</span>' : '<span style="color:var(--text-muted);">未检索到</span>')
+                    : (r.current ? escHtml(r.current) : '—');
+                html += '<tr>' +
+                    '<td style="width:40px;text-align:center;"><input type="checkbox" class="autofill-check" data-index="' + i + '"' +
+                        (r.hasValue ? ' checked' : ' disabled') + ' onchange="updateAutoFillAllState()"></td>' +
+                    '<td style="width:200px;font-weight:500;">' + escHtml(r.label) + '</td>' +
+                    '<td' + (isContract ? '' : ' style="color:var(--text-muted);"') + '>' + thirdCol + '</td>' +
+                    '<td' + (r.hasValue ? '' : ' style="color:var(--text-muted);"') + '>' + (r.hasValue ? escHtml(r.external) : '—') + '</td>' +
+                    '</tr>';
+            });
+            tbody.innerHTML = html;
+            updateAutoFillAllState();
+        }
+
+        function autoFillChecks() {
+            return Array.prototype.slice.call(document.querySelectorAll('#autoFillTableBody .autofill-check'));
+        }
+
+        function toggleAutoFillAll(checked) {
+            autoFillChecks().forEach(function(c) {
+                if (!c.disabled) c.checked = checked;
+            });
+        }
+
+        function updateAutoFillAllState() {
+            var checks = autoFillChecks().filter(function(c) { return !c.disabled; });
+            var checkedCount = checks.filter(function(c) { return c.checked; }).length;
+            var all = document.getElementById('autoFillAll');
+            if (!all) return;
+            all.checked = checks.length > 0 && checkedCount === checks.length;
+            all.indeterminate = checkedCount > 0 && checkedCount < checks.length;
+        }
+
+        function applyAutoFill() {
+            var selected = autoFillChecks().filter(function(c) { return c.checked; })
+                .map(function(c) { return _autoFillRows[Number(c.getAttribute('data-index'))]; });
+            if (!selected.length) { alert('请至少勾选一个字段'); return; }
+            var applied = 0;
+            // 账套类型优先应用：切换后专属字段会重建，再填充其余字段
+            selected.forEach(function(r) {
+                if (r.key === 'accountType' && r.apply(r.external)) applied++;
+            });
+            selected.forEach(function(r) {
+                if (r.key === 'accountType') return;
+                if (r.apply(r.external)) applied++;
+            });
+            closeAutoFillModal();
+            alert((_sourceDialogMode === 'contract' ? '已按合同检索结果填充 ' : '已自动填充 ') + applied + ' 个字段');
         }
 
         // 子产品编辑：共用信息只在母产品维护，当前页面统一只读，并提供母产品详情跳转
@@ -1632,6 +2165,7 @@
                 '</div>';
             container.appendChild(row);
             renumberStructuredChildren();
+            updateAutoFillBtnState();
         }
 
         function removeStructuredChildRow(btn) {
@@ -1640,6 +2174,7 @@
             if (document.querySelectorAll('#structuredChildRows .structured-child-row').length <= 1) { alert('请至少保留一个子产品'); return; }
             row.remove();
             renumberStructuredChildren();
+            updateAutoFillBtnState();
         }
 
         function renumberStructuredChildren() {
@@ -1751,6 +2286,7 @@
             fieldsEl.innerHTML = html;
             initManagerRows(); // 管理人信息初始化为 1 行空行（专户/信托表单含该组件）
             if (isStructured) addStructuredChildRow();
+            updateAutoFillBtnState();
         }
 
         // 结构化产品：切换“是否有优先级分档”，有分档展示母产品+子档，无分档展示单产品字段
@@ -1768,6 +2304,7 @@
             if (hasTranche && !document.querySelectorAll('#structuredChildRows .structured-child-row').length) {
                 addStructuredChildRow();
             }
+            updateAutoFillBtnState();
         }
 
         // ===== 管理人信息：支持添加多行，每行=管理人（必填）+管理人代码（选填） =====
@@ -2274,6 +2811,7 @@
         renderStatusCheckList();
         updateSortIndicators();
         renderTable();
+        updateAutoFillBtnState();
         var queryParams = new URLSearchParams(window.location.search);
         var editIdFromQuery = queryParams.get('editId');
         if (editIdFromQuery && _perm.canEditProduct && !_perm.isReadOnly) {
@@ -2287,6 +2825,7 @@
         window.addEventListener('click', function(event) {
             if (event.target === document.getElementById('batchImportModal')) closeBatchImportModal();
             if (event.target === document.getElementById('listParentEditModal')) closeListParentEditModal();
+            if (event.target === document.getElementById('autoFillModal')) closeAutoFillModal();
         });
     </script>
 </body>
