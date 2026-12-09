@@ -43,6 +43,7 @@
         .auto-fill-rule-title { font-weight: 600; color: var(--text-secondary); margin-bottom: 2px; }
         .auto-fill-rule ul { margin: 0; padding-left: 16px; }
         .autofill-empty { padding: 28px 16px; text-align: center; color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.8; }
+        .autofill-group-row td { background: #F8FAFC; font-weight: 600; color: var(--text-secondary); }
 
         /* PRD 下拉组件：可搜索/可编辑下拉（信用评级、基础资产类型、区域市场） */
         .combo-box { position: relative; }
@@ -919,7 +920,31 @@
                 originatorCode: 'YDGJ',
                 underlyingAssetType: '融资租赁款',
                 tradeMarket: '中保登',
-                currency: 'CNY'
+                currency: 'CNY',
+                children: [
+                    {
+                        tranche: '优先A级',
+                        code: 'ABS5A20261208',
+                        externalCode: 'EXT-ABS-5A-20261208',
+                        totalScale: '2100000000',
+                        faceValue: '100',
+                        creditRating: 'AAA',
+                        expireDate: '2028-09-29',
+                        actualMaturityDate: '2028-09-29',
+                        annualYield: '3.60'
+                    },
+                    {
+                        tranche: '次级',
+                        code: 'ABS5B20261208',
+                        externalCode: 'EXT-ABS-5B-20261208',
+                        totalScale: '900000000',
+                        faceValue: '100',
+                        creditRating: 'AA',
+                        expireDate: '2028-09-29',
+                        actualMaturityDate: '2028-09-29',
+                        annualYield: '4.50'
+                    }
+                ]
             },
             {
                 name: '绿色碳资产收益权1号',
@@ -951,7 +976,27 @@
                 originator: '远东国际融资租赁有限公司',
                 underlyingAssetType: '融资租赁款',
                 tradeMarket: '中保登',
-                currency: 'CNY'
+                currency: 'CNY',
+                children: [
+                    {
+                        tranche: '优先A级',
+                        code: 'ABS5A20261208',
+                        totalScale: '2100000000',
+                        faceValue: '100',
+                        creditRating: 'AAA',
+                        expireDate: '2028-09-29',
+                        actualMaturityDate: '2028-09-29',
+                        annualYield: '3.60'
+                    },
+                    {
+                        tranche: '次级',
+                        code: 'ABS5B20261208',
+                        totalScale: '900000000',
+                        faceValue: '100',
+                        creditRating: 'AA',
+                        expireDate: '2028-09-29'
+                    }
+                ]
             },
             {
                 name: '启元供应链金融1号资产支持专项计划',
@@ -966,7 +1011,28 @@
                 underlyingAssetType: '应收账款',
                 tradeMarket: '无场所',
                 currency: 'CNY',
-                remark: '合同编号：HT-2026-1105'
+                remark: '合同编号：HT-2026-1105',
+                children: [
+                    {
+                        tranche: '优先A级',
+                        code: 'QY1A20261105',
+                        externalCode: 'EXT-QY-1A-20261105',
+                        totalScale: '1200000000',
+                        faceValue: '100',
+                        creditRating: 'AAA',
+                        expireDate: '2027-11-04',
+                        actualMaturityDate: '2027-11-04',
+                        annualYield: '3.20'
+                    },
+                    {
+                        tranche: '次级',
+                        code: 'QY1B20261105',
+                        totalScale: '300000000',
+                        faceValue: '100',
+                        creditRating: 'A+',
+                        expireDate: '2027-11-04'
+                    }
+                ]
             }
         ];
 
@@ -1161,13 +1227,15 @@
             var rows = [];
             var isStructured = category === '结构化（保交所）';
             hasTranche = isStructured ? hasTranche !== false : true;
+            var grouped = isStructured && hasTranche;
+            var currentGroup = grouped ? '母产品' : '';
             function val(id) {
                 var el = document.getElementById(id);
                 return el ? (el.value || '') : '';
             }
             function addField(key, label, external, apply, current) {
                 var hasValue = !(external === undefined || external === null || external === '');
-                rows.push({ key: key, label: label, external: hasValue ? String(external) : '', apply: apply, current: current || '', hasValue: hasValue });
+                rows.push({ key: key, label: label, group: currentGroup, external: hasValue ? String(external) : '', apply: apply, current: current || '', hasValue: hasValue });
             }
             function addInputField(key, label, id) {
                 addField(key, label, ext[key], function(v) {
@@ -1252,7 +1320,55 @@
                 addInputField('annualYield', '预期年化收益率（%）', 'fAnnualYield');
                 addInputField('expireDate', '预期到期日', 'fExpireDate');
             }
+            if (grouped) addChildProductRows(rows, ext);
             return rows;
+        }
+
+        // 子产品分组：按表单中已填写的产品层级匹配对应子产品数据
+        function addChildProductRows(rows, ext) {
+            var childEls = document.querySelectorAll('#structuredChildRows .structured-child-row');
+            var childData = ext.children || [];
+            Array.prototype.forEach.call(childEls, function(rowEl, idx) {
+                var trancheEl = rowEl.querySelector('.child-tranche');
+                var tranche = trancheEl ? trancheEl.value.trim() : '';
+                var data = null;
+                for (var i = 0; i < childData.length; i++) {
+                    if (String(childData[i].tranche || '').trim().toLowerCase() === tranche.toLowerCase()) {
+                        data = childData[i];
+                        break;
+                    }
+                }
+                var group = '子产品 ' + (idx + 1) + (tranche ? '（' + tranche + '）' : '');
+                function addChildField(key, label, selector, value) {
+                    var hasValue = !(value === undefined || value === null || value === '');
+                    var curEl = rowEl.querySelector(selector);
+                    rows.push({
+                        key: key, label: label, group: group,
+                        external: hasValue ? String(value) : '',
+                        current: curEl ? (curEl.value || '') : '',
+                        hasValue: hasValue,
+                        apply: function(v) {
+                            var targets = document.querySelectorAll('#structuredChildRows .structured-child-row');
+                            var target = targets[idx];
+                            if (!target) return false;
+                            var input = target.querySelector(selector);
+                            if (!input) return false;
+                            input.value = v;
+                            return true;
+                        }
+                    });
+                }
+                var d = data || {};
+                addChildField('childTranche_' + idx, '产品层级', '.child-tranche', d.tranche);
+                addChildField('childCode_' + idx, '内部编码', '.child-code', d.code);
+                addChildField('childExternalCode_' + idx, '外部编码', '.child-external-code', d.externalCode);
+                addChildField('childTotalScale_' + idx, '发行规模（元）', '.child-total-scale', d.totalScale);
+                addChildField('childFaceValue_' + idx, '面值（元）', '.child-face-value', d.faceValue);
+                addChildField('childRating_' + idx, '信用评级', '.child-rating', d.creditRating);
+                addChildField('childExpire_' + idx, '预计到期日', '.child-expected-maturity', d.expireDate);
+                addChildField('childMaturity_' + idx, '实际到期日', '.child-maturity', d.actualMaturityDate);
+                addChildField('childYield_' + idx, '预期年化收益率（%）', '.child-yield', d.annualYield);
+            });
         }
 
         function addManagerFields(rows, ext) {
@@ -1284,7 +1400,12 @@
             var tbody = document.getElementById('autoFillTableBody');
             var isContract = _sourceDialogMode === 'contract';
             var html = '';
+            var lastGroup = null;
             _autoFillRows.forEach(function(r, i) {
+                if (r.group && r.group !== lastGroup) {
+                    html += '<tr class="autofill-group-row"><td colspan="4">' + escHtml(r.group) + '</td></tr>';
+                    lastGroup = r.group;
+                }
                 var thirdCol = isContract
                     ? (r.hasValue ? '<span style="color:var(--success);">已检索到</span>' : '<span style="color:var(--text-muted);">未检索到</span>')
                     : (r.current ? escHtml(r.current) : '—');
