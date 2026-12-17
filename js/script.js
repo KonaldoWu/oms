@@ -114,7 +114,7 @@ var PRODUCTS = [
 // 母产品字段：初始发行规模（入池一次性填写）、产品当前存续总份额（业务维护）、公共基础信息；
 // 子档仍保存交易、持仓、兑付、评级、收益率等档位级信息。
 var PARENT_PRODUCTS = [
-    { id: 'MP001', name: '演示-景明普惠金融2号资产支持计划', accountType: 'XIR_创新金融部_中保登', initialIssueSize: 10000000000, outstandingShares: 10000, faceValue: 100, originator: '远东国际融资租赁有限公司', underlyingAssetType: '融资租赁债权', manager: '华泰证券资产管理有限公司', startDate: '2025-09-10', tradeMarket: '中保登', currency: 'CNY', remark: '集中度 = 本行持有份额 ÷ 产品当前存续总份额（分母由业务手工维护，后续自动更新）' }
+    { id: 'MP001', name: '演示-景明普惠金融2号资产支持计划', shortName: '景明普惠2号', accountType: 'XIR_创新金融部_中保登', initialIssueSize: 10000000000, outstandingShares: 10000, faceValue: 100, originator: '远东国际融资租赁有限公司', underlyingAssetType: '融资租赁债权', manager: '华泰证券资产管理有限公司', startDate: '2025-09-10', tradeMarket: '中保登', currency: 'CNY', remark: '集中度 = 本行持有份额 ÷ 产品当前存续总份额（分母由业务手工维护，后续自动更新）' }
 ];
 function getParentProduct(parentId) {
     return PARENT_PRODUCTS.find(function(p) { return p.id === parentId; }) || null;

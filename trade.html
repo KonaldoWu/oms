@@ -62,6 +62,33 @@
         .validation-tip .tip-icon { color: #f59e0b; font-weight: 600; }
         .validation-tip .tip-pass { color: #10b981; }
         .validation-tip .tip-fail { color: var(--danger); }
+        /* ===== 新建计划书-关联对象搜索 ===== */
+        .plan-object-search { position: relative; }
+        .plan-object-search input { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--font-size-sm); background: var(--surface); }
+        .plan-object-search input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 2px rgba(62,101,255,0.12); }
+        .plan-object-dropdown { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: 0 8px 24px rgba(0,0,0,0.12); max-height: 320px; overflow-y: auto; z-index: 50; display: none; }
+        .plan-object-dropdown.show { display: block; }
+        .plan-object-item { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid var(--border-light); }
+        .plan-object-item:last-child { border-bottom: none; }
+        .plan-object-item:hover { background: var(--info-bg); }
+        .plan-object-item .name { font-size: var(--font-size-sm); color: var(--text-primary); font-weight: 500; }
+        .plan-object-item .meta { margin-top: 3px; font-size: 12px; color: var(--text-muted); }
+        .plan-object-item .tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 3px; font-size: 11px; background: #eef3ff; color: var(--primary); font-weight: 400; }
+        .plan-object-empty { padding: 16px 12px; text-align: center; font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+        .plan-parent-card { border: 1px solid #c7d7ff; background: #f5f8ff; border-radius: var(--radius); padding: 12px 14px; }
+        .plan-parent-card .parent-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .plan-parent-card .parent-name { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+        .plan-parent-card .parent-tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 3px; background: #e0e9ff; color: var(--primary); font-size: 11px; font-weight: 500; vertical-align: middle; }
+        .plan-parent-card .parent-meta { margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; font-size: 12px; color: var(--text-secondary); }
+        .plan-parent-card .parent-meta span { color: var(--text-muted); }
+        .plan-tranche-hint { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+        .plan-parse-result { margin-bottom: 12px; padding: 9px 12px; border-radius: var(--radius-sm); background: #f0fdf4; border: 1px solid #b7e4cd; font-size: 13px; color: #166534; display: flex; align-items: center; gap: 8px; line-height: 1.6; }
+        .plan-parse-result.warn { background: #fffbeb; border-color: #f59e0b; color: #92400e; }
+        .plan-parse-result.info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+        .plan-tranche-row td { vertical-align: middle; }
+        .plan-tranche-row input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+        .plan-tranche-row.disabled td { color: var(--text-muted); background: #fafafa; }
+        .plan-tranche-row .tranche-input:disabled { background: var(--border-light); cursor: not-allowed; }
         .add-product-btn { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-size-sm); color: var(--primary); cursor: pointer; font-weight: 500; margin-bottom: 8px; }
         .add-product-btn:hover { text-decoration: underline; }
         .contract-section { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
@@ -239,46 +266,82 @@
                         <span id="planFileChipWrap">
                             <label for="planFileInput" class="plan-file-placeholder" id="planFilePlaceholder">📎 选择文件</label>
                         </span>
-                        <span class="plan-file-tip">仅支持上传一份计划书文件，上传后自动解析填入字段</span>
+                        <span class="plan-file-tip">支持 PDF / Word，上传后自动解析；解析结果可手动修改</span>
                     </div>
                 </div>
+                <div class="plan-parse-result" id="planParseResult" style="display:none;"></div>
                 <div class="form-group">
                     <label>计划书名称 *</label>
                     <input type="text" id="planName" placeholder="请输入计划书名称">
                 </div>
                 <div class="form-group">
-                    <label>投资母产品</label>
-                    <select id="planParentId" onchange="onPlanParentChange()">
-                        <option value="">非结构化 / 结构化单产品（不指定母产品）</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>总额度 *</label>
-                    <div class="plan-form-static">母产品计划根据各子产品额度自动汇总；非结构化产品保持原汇总方式</div>
-                </div>
-                <div class="form-group">
-                    <label>关联产品</label>
-                    <div>
-                        <button class="btn btn-primary btn-sm" onclick="addProductRow()">＋ 添加产品</button>
+                    <label>关联对象 <span style="color:var(--danger);">*</span></label>
+                    <div class="plan-object-search">
+                        <input type="text" id="planObjectSearch" placeholder="搜索母产品 / 单产品名称 / 简称 / 编码" autocomplete="off"
+                               oninput="onPlanObjectSearchInput()" onfocus="onPlanObjectSearchFocus()" onkeydown="onPlanObjectSearchKeydown(event)">
+                        <div class="plan-object-dropdown" id="planObjectDropdown"></div>
                     </div>
-                    <div class="plan-product-table-wrap">
-                        <table class="plan-product-table" id="planProductTable">
-                            <thead>
-                                <tr>
-                                    <th style="min-width:200px;">产品名称</th>
-                                    <th>产品类型</th>
-                                    <th>账套类型</th>
-                                    <th style="min-width:130px;">额度</th>
-                                    <th>投资方向</th>
-                                    <th>运作方式</th>
-                                    <th style="min-width:110px;">投资方式</th>
-                                    <th style="min-width:130px;">持有期限</th>
-                                    <th>操作</th>
-                                </tr>
-                            </thead>
-                            <tbody id="productRowsContainer"></tbody>
-                        </table>
+                    <div class="form-hint">仅展示已入池且在您权限范围内的母产品和单产品；一个计划书只能关联一个母产品。</div>
+                </div>
+
+                <div class="form-group" id="planParentCardGroup" style="display:none;">
+                    <div class="plan-parent-card" id="planParentCard"></div>
+                </div>
+
+                <div class="form-group" id="planProductGroup">
+                    <label>关联产品 <span style="color:var(--danger);">*</span></label>
+
+                    <div id="planTrancheArea" style="display:none;">
+                        <div class="plan-tranche-hint">已选择母产品，请勾选本次计划涉及的子档并填写额度。</div>
+                        <div class="plan-product-table-wrap">
+                            <table class="plan-product-table" id="planTrancheTable" style="min-width:1100px;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:64px;">
+                                            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:500;">
+                                                <input type="checkbox" id="planTrancheSelectAll" onchange="toggleAllTranches(this.checked)">全选
+                                            </label>
+                                        </th>
+                                        <th style="min-width:110px;">子档</th>
+                                        <th style="min-width:180px;">产品名称</th>
+                                        <th>产品类型</th>
+                                        <th>账套类型</th>
+                                        <th style="min-width:130px;">额度</th>
+                                        <th style="min-width:110px;">投资方向</th>
+                                        <th>运作方式</th>
+                                        <th style="min-width:100px;">投资方式</th>
+                                        <th style="min-width:110px;">持有期限</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="planTrancheBody"></tbody>
+                            </table>
+                        </div>
                     </div>
+
+                    <div id="planProductArea" style="display:none;">
+                        <div>
+                            <button class="btn btn-primary btn-sm" onclick="addProductRow()">＋ 添加产品</button>
+                        </div>
+                        <div class="plan-product-table-wrap">
+                            <table class="plan-product-table" id="planProductTable">
+                                <thead>
+                                    <tr>
+                                        <th style="min-width:200px;">产品名称</th>
+                                        <th>产品类型</th>
+                                        <th>账套类型</th>
+                                        <th style="min-width:130px;">额度</th>
+                                        <th>投资方向</th>
+                                        <th>运作方式</th>
+                                        <th style="min-width:110px;">投资方式</th>
+                                        <th style="min-width:130px;">持有期限</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="productRowsContainer"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
                     <div class="product-amount-total" id="productAmountTotal">总额度（自动汇总）：0.00</div>
                     <div class="form-hint" id="planConcentrationInfo" style="display:none;margin-top:8px;"></div>
                 </div>
@@ -506,7 +569,7 @@
         </div>
     </div>
 
-    <script src="js/script.js"></script>
+    <script src="js/script.js?v=20261216"></script>
 <div id="logic-context-menu">
   <div class="menu-item" id="menu-view-logic">
     <span class="icon">📋</span>查看PRD逻辑
@@ -711,46 +774,320 @@
         }
 
         var productRowCount = 0;
+        var _planObjectMode = ''; // '' | 'parent' | 'product'
+        var _planSelectedParentId = '';
 
-        // 计划书文件：上传后显示绿色文件标签，并默认带入文件名作为计划书名称
-        function onPlanFileSelected(input) {
-            var wrap = document.getElementById('planFileChipWrap');
-            if (input.files && input.files[0]) {
-                var fileName = input.files[0].name;
-                wrap.innerHTML = '<span class="plan-file-chip"><span>📄</span><span class="chip-name" title="' + fileName + '">' + fileName + '</span><span class="chip-clear" onclick="removePlanFile()">✕</span></span>';
-                // 自动解析填入字段：默认带入文件名（去扩展名），可修改
-                var baseName = fileName.replace(/\.[^.]+$/, '');
-                document.getElementById('planName').value = baseName;
+        function planEsc(v) {
+            return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+            });
+        }
+
+        // 仅展示已入池、且在当前用户权限范围内的产品
+        function getPlanVisibleProducts() {
+            var role = getCurrentRole();
+            var perms = getCurrentPerms();
+            var scope = perms.dataScope;
+            return PRODUCTS.filter(function(p) {
+                if (p.status !== '在投' && p.status !== '无计划') return false;
+                if (scope === 'investGroup') return (role.investGroups || []).indexOf(p.group) >= 0;
+                if (scope === 'department') return p.dept === role.dept;
+                return true;
+            });
+        }
+
+        function getPlanVisibleParentItems() {
+            var visible = getPlanVisibleProducts();
+            var result = [];
+            PARENT_PRODUCTS.forEach(function(parent) {
+                var children = visible.filter(function(p) { return p.parentId === parent.id; });
+                if (children.length > 0) result.push({ parent: parent, children: children });
+            });
+            return result;
+        }
+
+        function getPlanVisibleSimpleProducts() {
+            return getPlanVisibleProducts().filter(function(p) { return !p.parentId; });
+        }
+
+        function planParentItemText(item) {
+            var parent = item.parent;
+            return [parent.name, parent.shortName, parent.id, parent.manager, parent.accountType].concat(
+                item.children.map(function(c) {
+                    return [c.name, c.shortName, c.hengtaiCode, c.externalCode, c.trancheLevel].join(' ');
+                })
+            ).join(' ').toLowerCase();
+        }
+
+        function planSimpleProductText(p) {
+            return [p.name, p.shortName, p.hengtaiCode, p.externalCode, p.manager, p.productType, p.accountType].join(' ').toLowerCase();
+        }
+
+        function renderPlanObjectDropdown(query) {
+            var dropdown = document.getElementById('planObjectDropdown');
+            if (!dropdown) return;
+            var q = String(query || '').trim().toLowerCase();
+            var items = [];
+            getPlanVisibleParentItems().forEach(function(item) {
+                if (q && planParentItemText(item).indexOf(q) < 0) return;
+                items.push({
+                    type: 'parent',
+                    id: item.parent.id,
+                    name: item.parent.name,
+                    tag: '<span class="tag">母产品 · ' + item.children.length + ' 个子档</span>',
+                    meta: (item.parent.accountType || '-') + ' · ' + (item.parent.manager || '-')
+                });
+            });
+            getPlanVisibleSimpleProducts().forEach(function(p) {
+                if (q && planSimpleProductText(p).indexOf(q) < 0) return;
+                items.push({
+                    type: 'product',
+                    id: p.id,
+                    name: p.shortName || p.name,
+                    tag: '<span class="tag">单产品</span>',
+                    meta: (p.hengtaiCode || '-') + ' · ' + (p.productType || '-') + ' · ' + (p.accountType || '-')
+                });
+            });
+            items.sort(function(a, b) { return a.name.localeCompare(b.name, 'zh-CN'); });
+            var total = items.length;
+            var shown = items.slice(0, 20);
+            var html = '';
+            if (total === 0) {
+                html = '<div class="plan-object-empty">未找到匹配的母产品或单产品。<br>请调整关键词；如产品未入池，请先到「产品管理」完成入池。</div>';
+            } else {
+                shown.forEach(function(item) {
+                    html += '<div class="plan-object-item" onclick="selectPlanObject(\'' + item.type + '\',\'' + item.id + '\')">' +
+                        '<div class="name">' + planEsc(item.name) + item.tag + '</div>' +
+                        '<div class="meta">' + planEsc(item.meta) + '</div>' +
+                        '</div>';
+                });
+                if (total > shown.length) {
+                    html += '<div class="plan-object-empty" style="padding:8px 12px;">共 ' + total + ' 个对象，仅展示前 ' + shown.length + ' 条，请输入关键词筛选</div>';
+                }
+            }
+            dropdown.innerHTML = html;
+            dropdown.classList.add('show');
+        }
+
+        function hidePlanObjectDropdown() {
+            var dropdown = document.getElementById('planObjectDropdown');
+            if (dropdown) dropdown.classList.remove('show');
+        }
+
+        function onPlanObjectSearchInput() {
+            renderPlanObjectDropdown(document.getElementById('planObjectSearch').value);
+        }
+
+        function onPlanObjectSearchFocus() {
+            renderPlanObjectDropdown(document.getElementById('planObjectSearch').value);
+        }
+
+        function onPlanObjectSearchKeydown(event) {
+            if (event.key === 'Escape') {
+                hidePlanObjectDropdown();
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                var first = document.querySelector('#planObjectDropdown .plan-object-item');
+                if (first) first.click();
             }
         }
 
-        function removePlanFile() {
-            document.getElementById('planFileInput').value = '';
-            document.getElementById('planFileChipWrap').innerHTML = '<label for="planFileInput" class="plan-file-placeholder" id="planFilePlaceholder">📎 选择文件</label>';
-        }
-
-        function onPlanParentChange() {
+        function clearPlanObjectSelection(focusSearch) {
+            _planObjectMode = '';
+            _planSelectedParentId = '';
             productRowCount = 0;
+            document.getElementById('planObjectSearch').value = '';
+            document.getElementById('planParentCardGroup').style.display = 'none';
+            document.getElementById('planParentCard').innerHTML = '';
+            document.getElementById('planTrancheArea').style.display = 'none';
+            document.getElementById('planTrancheBody').innerHTML = '';
+            document.getElementById('planProductArea').style.display = 'none';
+            document.getElementById('planProductGroup').style.display = 'none';
             document.getElementById('productRowsContainer').innerHTML = '';
-            addProductRow();
-            calcProductAmountTotal();
+            var selectAll = document.getElementById('planTrancheSelectAll');
+            if (selectAll) { selectAll.checked = false; selectAll.indeterminate = false; selectAll.disabled = true; }
+            document.getElementById('planConcentrationInfo').style.display = 'none';
+            document.getElementById('planConcentrationInfo').innerHTML = '';
+            document.getElementById('productAmountTotal').textContent = '总额度（自动汇总）：0.00';
+            hidePlanObjectDropdown();
+            var parseEl = document.getElementById('planParseResult');
+            if (parseEl) { parseEl.style.display = 'none'; parseEl.innerHTML = ''; }
+            if (focusSearch) document.getElementById('planObjectSearch').focus();
         }
 
-        function addProductRow() {
+        function changePlanObject() {
+            if (_planObjectMode !== '' && getSelectedPlanItems().length > 0) {
+                if (!confirm('更换关联对象将清空当前已填写的产品/子档，是否继续？')) return;
+            }
+            clearPlanObjectSelection(true);
+        }
+
+        function selectPlanObject(type, id) {
+            hidePlanObjectDropdown();
+            if (type === 'parent') {
+                var item = getPlanVisibleParentItems().find(function(x) { return x.parent.id === id; });
+                if (!item) { alert('未找到该母产品，可能不在您的权限范围内'); return; }
+                if (_planObjectMode === 'parent' && _planSelectedParentId === id) {
+                    return;
+                }
+                if (_planObjectMode === 'parent' && getSelectedPlanItems().length > 0) {
+                    if (!confirm('更换母产品将清空当前已勾选的子档，是否继续？')) return;
+                }
+                if (_planObjectMode === 'product' && getSelectedPlanItems().length > 0) {
+                    if (!confirm('切换为母产品将清空已添加的产品，是否继续？')) return;
+                }
+                _planObjectMode = 'parent';
+                _planSelectedParentId = id;
+                document.getElementById('planObjectSearch').value = item.parent.name;
+                document.getElementById('planProductArea').style.display = 'none';
+                document.getElementById('productRowsContainer').innerHTML = '';
+                productRowCount = 0;
+                renderPlanParentCard(item.parent);
+                renderPlanTranches(item.parent.id);
+                document.getElementById('planParentCardGroup').style.display = '';
+                document.getElementById('planTrancheArea').style.display = '';
+                document.getElementById('planProductGroup').style.display = '';
+                toggleAllTranches(true);
+            } else {
+                var product = getPlanVisibleSimpleProducts().find(function(p) { return p.id === id; });
+                if (!product) { alert('未找到该产品，可能不在您的权限范围内'); return; }
+                var dupSelected = Array.prototype.slice.call(document.querySelectorAll('#productRowsContainer .product-select')).some(function(s) { return s.value === id; });
+                if (dupSelected) { alert('该产品已添加，请勿重复选择'); return; }
+                if (_planObjectMode === 'parent' && getSelectedPlanItems().length > 0) {
+                    if (!confirm('切换为普通产品将清空已勾选的子档，是否继续？')) return;
+                }
+                _planObjectMode = 'product';
+                _planSelectedParentId = '';
+                document.getElementById('planParentCardGroup').style.display = 'none';
+                document.getElementById('planParentCard').innerHTML = '';
+                document.getElementById('planTrancheArea').style.display = 'none';
+                document.getElementById('planTrancheBody').innerHTML = '';
+                document.getElementById('planProductArea').style.display = '';
+                document.getElementById('planProductGroup').style.display = '';
+                addProductRow(product.id);
+                document.getElementById('planObjectSearch').value = '';
+                calcProductAmountTotal();
+            }
+        }
+
+        function renderPlanParentCard(parent) {
+            var stats = getParentStats(parent.id);
+            var children = getPlanVisibleProducts().filter(function(p) { return p.parentId === parent.id; });
+            var html = '<div class="parent-card-head">' +
+                '<div><span class="parent-name">' + planEsc(parent.name) + '</span><span class="parent-tag">母产品</span></div>' +
+                '<button class="btn btn-ghost btn-sm" onclick="changePlanObject()">更换</button>' +
+                '</div>' +
+                '<div class="parent-meta">' +
+                '<div><span>母产品简称：</span>' + planEsc(parent.shortName || '-') + '</div>' +
+                '<div><span>账套类型：</span>' + planEsc(parent.accountType || '-') + '</div>' +
+                '<div><span>管理人：</span>' + planEsc(parent.manager || '-') + '</div>' +
+                '<div><span>初始发行规模：</span>' + formatMoneyFull(parent.initialIssueSize || 0) + '</div>' +
+                '<div><span>存续总份额：</span>' + formatShares(parent.outstandingShares || 0) + '</div>' +
+                '<div><span>当前集中度：</span>' + (stats ? stats.concentrationText : '—') + '　<span>可用子档：</span>' + children.length + ' 个</div>' +
+                '</div>';
+            document.getElementById('planParentCard').innerHTML = html;
+        }
+
+        function renderPlanTranches(parentId, options) {
+            options = options || {};
+            var children = getPlanVisibleProducts().filter(function(p) { return p.parentId === parentId; });
+            var tbody = document.getElementById('planTrancheBody');
+            if (children.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--text-muted);padding:20px;">该母产品下暂无可用子档</td></tr>';
+                updateTrancheSelectAllState();
+                return;
+            }
+            tbody.innerHTML = children.map(function(p) {
+                var checked = options.checkedIds && options.checkedIds.indexOf(p.id) >= 0;
+                var amount = options.amounts && options.amounts[p.id] != null ? options.amounts[p.id] : '';
+                var direction = options.direction || '';
+                var operation = options.operation || '开放式';
+                var investMode = options.investMode || '';
+                var holdPeriod = options.holdPeriod || '';
+                return '<tr class="plan-tranche-row' + (checked ? '' : ' disabled') + '" data-product-id="' + p.id + '">' +
+                    '<td><input type="checkbox" class="tranche-check" ' + (checked ? 'checked' : '') + ' onchange="onTrancheCheckChange(this)"></td>' +
+                    '<td>' + planEsc(p.trancheLevel || p.shortName || '-') + '</td>' +
+                    '<td>' + planEsc(p.name) + '</td>' +
+                    '<td>' + planEsc(p.productType || '-') + '</td>' +
+                    '<td>' + planEsc(p.accountType || '-') + '</td>' +
+                    '<td><input type="number" class="product-amount-input tranche-input" placeholder="¥ 请输入额度" value="' + (amount === '' ? '' : amount) + '" ' + (checked ? '' : 'disabled') + ' oninput="calcProductAmountTotal()"></td>' +
+                    '<td><select class="product-direction tranche-input" ' + (checked ? '' : 'disabled') + ' onchange="calcProductAmountTotal()"><option value="">请选择</option><option value="申购"' + (direction === '申购' ? ' selected' : '') + '>申购</option><option value="赎回"' + (direction === '赎回' ? ' selected' : '') + '>赎回</option></select></td>' +
+                    '<td><select class="product-operation tranche-input" ' + (checked ? '' : 'disabled') + '><option value="开放式"' + (operation === '开放式' ? ' selected' : '') + '>开放式</option><option value="封闭式"' + (operation === '封闭式' ? ' selected' : '') + '>封闭式</option></select></td>' +
+                    '<td><input type="text" class="product-invest-mode tranche-input" placeholder="请输入" value="' + planEsc(investMode) + '" ' + (checked ? '' : 'disabled') + '></td>' +
+                    '<td><input type="text" class="product-hold-period tranche-input" placeholder="如：3个月、1年" value="' + planEsc(holdPeriod) + '" ' + (checked ? '' : 'disabled') + '></td>' +
+                    '</tr>';
+            }).join('');
+            updateTrancheSelectAllState();
+        }
+
+        function onTrancheCheckChange(checkbox) {
+            var tr = checkbox.closest('tr');
+            if (!tr) return;
+            tr.classList.toggle('disabled', !checkbox.checked);
+            tr.querySelectorAll('.tranche-input').forEach(function(el) { el.disabled = !checkbox.checked; });
+            if (checkbox.checked) {
+                var dir = tr.querySelector('.product-direction');
+                if (dir && !dir.value) dir.value = '申购';
+            }
+            calcProductAmountTotal();
+            updateTrancheSelectAllState();
+        }
+
+        function updateTrancheSelectAllState() {
+            var all = document.querySelectorAll('#planTrancheBody .tranche-check');
+            var checked = document.querySelectorAll('#planTrancheBody .tranche-check:checked');
+            var el = document.getElementById('planTrancheSelectAll');
+            if (!el) return;
+            el.disabled = all.length === 0;
+            el.checked = all.length > 0 && checked.length === all.length;
+            el.indeterminate = checked.length > 0 && checked.length < all.length;
+        }
+
+        function toggleAllTranches(checked) {
+            var rows = document.querySelectorAll('#planTrancheBody .plan-tranche-row');
+            rows.forEach(function(tr) {
+                var cb = tr.querySelector('.tranche-check');
+                if (!cb) return;
+                cb.checked = checked;
+                tr.classList.toggle('disabled', !checked);
+                tr.querySelectorAll('.tranche-input').forEach(function(el) { el.disabled = !checked; });
+                if (checked) {
+                    var dir = tr.querySelector('.product-direction');
+                    if (dir && !dir.value) dir.value = '申购';
+                }
+            });
+            calcProductAmountTotal();
+            updateTrancheSelectAllState();
+        }
+
+        function addProductRow(productId) {
+            if (_planObjectMode === 'parent') {
+                alert('已选择母产品，请在下方子档列表中勾选；如需添加普通产品，请先点击母产品卡片的「更换」。');
+                return;
+            }
+            if (_planObjectMode !== 'product') {
+                _planObjectMode = 'product';
+                document.getElementById('planProductArea').style.display = '';
+                document.getElementById('planProductGroup').style.display = '';
+            }
+            if (productId) {
+                var dup = Array.prototype.slice.call(document.querySelectorAll('#productRowsContainer .product-select')).some(function(s) { return s.value === productId; });
+                if (dup) { alert('该产品已添加，请勿重复选择'); return; }
+            }
+            var availableProducts = getPlanVisibleSimpleProducts();
+            if (availableProducts.length === 0) {
+                alert('暂无可用产品，请先在产品管理中完成产品入池');
+                return;
+            }
             productRowCount++;
             var container = document.getElementById('productRowsContainer');
             var tr = document.createElement('tr');
             tr.id = 'productRow-' + productRowCount;
-            var parentId = document.getElementById('planParentId').value;
-            var availableProducts = parentId ? getChildProducts(parentId) : PRODUCTS.filter(function(p) { return !p.parentId; });
             var selectHtml = '<select class="product-select" onchange="onPlanProductSelect(' + productRowCount + ')">';
             selectHtml += '<option value="">请选择产品</option>';
-            availableProducts.filter(function(p) { return p.status === '在投' || p.status === '无计划'; }).forEach(function(p) {
-                var parent = p.parentId ? getParentProduct(p.parentId) : null;
-                var optionText = parent
-                    ? parent.name + ' / ' + (p.trancheLevel || '-') + ' / ' + p.hengtaiCode
-                    : p.shortName + (isSingleStructuredProduct(p) ? '（单产品）' : '') + ' (' + p.hengtaiCode + ')';
-                selectHtml += '<option value="' + p.id + '">' + optionText + '</option>';
+            availableProducts.forEach(function(p) {
+                selectHtml += '<option value="' + p.id + '"' + (productId === p.id ? ' selected' : '') + '>' +
+                    planEsc(p.shortName || p.name) + (isSingleStructuredProduct(p) ? '（单产品）' : '') + ' (' + planEsc(p.hengtaiCode || '-') + ')</option>';
             });
             selectHtml += '</select>';
             tr.innerHTML =
@@ -764,6 +1101,7 @@
                 '<td><input type="text" class="product-hold-period" placeholder="如：3个月、1年"></td>' +
                 '<td><button class="row-del" onclick="removeProductRow(' + productRowCount + ')">删除</button></td>';
             container.appendChild(tr);
+            if (productId) onPlanProductSelect(productRowCount);
         }
 
         // 选定产品后自动带出产品类型、账套类型（只读）
@@ -783,23 +1121,50 @@
             calcProductAmountTotal();
         }
 
+        function getSelectedPlanItems() {
+            var result = [];
+            if (_planObjectMode === 'parent') {
+                document.querySelectorAll('#planTrancheBody .plan-tranche-row').forEach(function(tr) {
+                    var cb = tr.querySelector('.tranche-check');
+                    if (!cb || !cb.checked) return;
+                    var amt = parseFloat(tr.querySelector('.product-amount-input').value);
+                    result.push({
+                        id: tr.getAttribute('data-product-id'),
+                        amount: isNaN(amt) ? 0 : amt,
+                        direction: tr.querySelector('.product-direction').value,
+                        operationMode: tr.querySelector('.product-operation').value,
+                        investMode: tr.querySelector('.product-invest-mode').value,
+                        holdPeriod: tr.querySelector('.product-hold-period').value,
+                        usedAmount: 0
+                    });
+                });
+            } else if (_planObjectMode === 'product') {
+                document.querySelectorAll('#productRowsContainer tr').forEach(function(tr) {
+                    var sel = tr.querySelector('.product-select');
+                    if (!sel || !sel.value) return;
+                    var amt = parseFloat(tr.querySelector('.product-amount-input').value);
+                    result.push({
+                        id: sel.value,
+                        amount: isNaN(amt) ? 0 : amt,
+                        direction: tr.querySelector('.product-direction').value,
+                        operationMode: tr.querySelector('.product-operation').value,
+                        investMode: tr.querySelector('.product-invest-mode').value,
+                        holdPeriod: tr.querySelector('.product-hold-period').value,
+                        usedAmount: 0
+                    });
+                });
+            }
+            return result;
+        }
+
         function calcProductAmountTotal() {
-            var total = 0;
-            var subscribeAmount = 0;
-            document.querySelectorAll('#productRowsContainer tr').forEach(function(tr) {
-                var input = tr.querySelector('.product-amount-input');
-                var direction = tr.querySelector('.product-direction');
-                var val = parseFloat(input.value);
-                if (isNaN(val)) return;
-                total += val;
-                if (direction && direction.value === '申购') subscribeAmount += val;
-            });
-            document.getElementById('productAmountTotal').textContent = '总额度（自动汇总）：' + total.toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-            var parentId = document.getElementById('planParentId').value;
+            var items = getSelectedPlanItems();
+            var total = items.reduce(function(sum, item) { return sum + (Number(item.amount) || 0); }, 0);
+            document.getElementById('productAmountTotal').textContent = '总额度（自动汇总）：' + total.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             var info = document.getElementById('planConcentrationInfo');
-            if (parentId) {
-                var stats = getParentStats(parentId);
-                info.innerHTML = '当前集中度：<b>' + (stats ? stats.concentrationText : '—') + '</b>';
+            if (_planObjectMode === 'parent' && _planSelectedParentId) {
+                var stats = getParentStats(_planSelectedParentId);
+                info.innerHTML = '当前集中度：<b>' + (stats ? stats.concentrationText : '—') + '</b>　已选子档：<b>' + items.length + '</b> 个';
                 info.style.display = 'block';
             } else {
                 info.innerHTML = '';
@@ -808,53 +1173,157 @@
         }
 
         function getFormProducts() {
-            var result = [];
-            document.querySelectorAll('#productRowsContainer tr').forEach(function(tr) {
-                var pid = tr.querySelector('.product-select').value;
-                if (!pid) return;
-                var amt = parseFloat(tr.querySelector('.product-amount-input').value);
-                result.push({
-                    id: pid,
-                    amount: isNaN(amt) ? 0 : amt,
-                    direction: tr.querySelector('.product-direction').value,
-                    operationMode: tr.querySelector('.product-operation').value,
-                    investMode: tr.querySelector('.product-invest-mode').value,
-                    holdPeriod: tr.querySelector('.product-hold-period').value,
-                    usedAmount: 0
+            return getSelectedPlanItems();
+        }
+
+        function showPlanParseResult(message, type) {
+            var el = document.getElementById('planParseResult');
+            if (!el) return;
+            el.className = 'plan-parse-result' + (type ? ' ' + type : '');
+            var icon = type === 'warn' ? '⚠️ ' : (type === 'info' ? 'ℹ️ ' : '✅ ');
+            el.innerHTML = icon + planEsc(message);
+            el.style.display = 'flex';
+        }
+
+        function applyPlanParseFromName(fileName) {
+            clearPlanObjectSelection(false);
+            var text = String(fileName || '').replace(/\.[^.]+$/, '').toLowerCase();
+            var parentItems = getPlanVisibleParentItems();
+            var simpleProducts = getPlanVisibleSimpleProducts();
+            var matchedParents = parentItems.filter(function(item) {
+                var p = item.parent;
+                var direct = (p.name && text.indexOf(p.name.toLowerCase()) >= 0) ||
+                    (p.shortName && text.indexOf(p.shortName.toLowerCase()) >= 0);
+                var child = item.children.some(function(c) {
+                    return (c.shortName && text.indexOf(c.shortName.toLowerCase()) >= 0) ||
+                        (c.hengtaiCode && text.indexOf(c.hengtaiCode.toLowerCase()) >= 0);
                 });
+                return direct || child;
             });
-            return result;
+            var matchedProducts = simpleProducts.filter(function(p) {
+                return (p.name && text.indexOf(p.name.toLowerCase()) >= 0) ||
+                    (p.shortName && text.indexOf(p.shortName.toLowerCase()) >= 0) ||
+                    (p.hengtaiCode && text.indexOf(p.hengtaiCode.toLowerCase()) >= 0);
+            });
+
+            if (matchedParents.length > 1) {
+                showPlanParseResult('解析到多个母产品，一个计划书只能关联一个母产品，请手动搜索并选择本次对应的母产品。', 'warn');
+                return;
+            }
+
+            if (matchedParents.length === 1) {
+                var item = matchedParents[0];
+                var matchedChildren = item.children.filter(function(c) {
+                    return (c.shortName && text.indexOf(c.shortName.toLowerCase()) >= 0) ||
+                        (c.hengtaiCode && text.indexOf(c.hengtaiCode.toLowerCase()) >= 0);
+                });
+                var selectedChildren = matchedChildren.length > 0 ? matchedChildren : item.children;
+                var checkedIds = selectedChildren.map(function(c) { return c.id; });
+                var amounts = {};
+                selectedChildren.forEach(function(c, idx) { amounts[c.id] = idx === 0 ? 3000000 : (idx === 1 ? 2000000 : 1000000); });
+                selectPlanObject('parent', item.parent.id);
+                renderPlanTranches(item.parent.id, {
+                    checkedIds: checkedIds,
+                    amounts: amounts,
+                    direction: '申购',
+                    operation: '开放式',
+                    investMode: '直销',
+                    holdPeriod: '6个月'
+                });
+                calcProductAmountTotal();
+                showPlanParseResult('已解析计划书：匹配到母产品「' + item.parent.name + '」，已勾选 ' + selectedChildren.length + ' 个子档并填入示例额度，下方可手动修改。');
+                return;
+            }
+
+            if (matchedProducts.length > 0) {
+                var product = matchedProducts[0];
+                selectPlanObject('product', product.id);
+                var row = document.getElementById('productRow-' + productRowCount);
+                if (row) {
+                    row.querySelector('.product-amount-input').value = '3000000';
+                    row.querySelector('.product-direction').value = '申购';
+                    row.querySelector('.product-operation').value = '开放式';
+                    row.querySelector('.product-invest-mode').value = '直销';
+                    row.querySelector('.product-hold-period').value = '6个月';
+                }
+                calcProductAmountTotal();
+                showPlanParseResult('已解析计划书：匹配到产品「' + (product.shortName || product.name) + '」，已填入示例额度，下方可手动修改。');
+                return;
+            }
+
+            // 演示兜底：没有识别到具体名称时，优先用第一个母产品预填
+            if (parentItems.length > 0) {
+                var fallback = parentItems[0];
+                var fallbackIds = fallback.children.map(function(c) { return c.id; });
+                var fallbackAmounts = {};
+                fallback.children.forEach(function(c, idx) { fallbackAmounts[c.id] = idx === 0 ? 3000000 : (idx === 1 ? 2000000 : 1000000); });
+                selectPlanObject('parent', fallback.parent.id);
+                renderPlanTranches(fallback.parent.id, {
+                    checkedIds: fallbackIds,
+                    amounts: fallbackAmounts,
+                    direction: '申购',
+                    operation: '开放式',
+                    investMode: '直销',
+                    holdPeriod: '6个月'
+                });
+                calcProductAmountTotal();
+                showPlanParseResult('演示解析：未识别到计划书中的具体产品，已按示例母产品「' + fallback.parent.name + '」预填，下方可手动更换。', 'info');
+            } else if (simpleProducts.length > 0) {
+                var p = simpleProducts[0];
+                selectPlanObject('product', p.id);
+                var pRow = document.getElementById('productRow-' + productRowCount);
+                if (pRow) {
+                    pRow.querySelector('.product-amount-input').value = '3000000';
+                    pRow.querySelector('.product-direction').value = '申购';
+                    pRow.querySelector('.product-operation').value = '开放式';
+                    pRow.querySelector('.product-invest-mode').value = '直销';
+                    pRow.querySelector('.product-hold-period').value = '6个月';
+                }
+                calcProductAmountTotal();
+                showPlanParseResult('演示解析：未识别到计划书中的产品，已按示例产品「' + (p.shortName || p.name) + '」预填，下方可手动更换。', 'info');
+            } else {
+                showPlanParseResult('未识别到可用产品，请先确认产品已完成入池，或手动搜索选择。', 'warn');
+            }
+        }
+
+        // 计划书文件：上传后显示文件标签，并模拟解析填入字段；解析结果可手动修改
+        function onPlanFileSelected(input) {
+            var wrap = document.getElementById('planFileChipWrap');
+            if (input.files && input.files[0]) {
+                var fileName = input.files[0].name;
+                wrap.innerHTML = '<span class="plan-file-chip"><span>📄</span><span class="chip-name" title="' + fileName + '">' + fileName + '</span><span class="chip-clear" onclick="removePlanFile()">✕</span></span>';
+                document.getElementById('planName').value = fileName.replace(/\.[^.]+$/, '');
+                if (_planObjectMode !== '' && getSelectedPlanItems().length > 0) {
+                    if (!confirm('上传计划书将按解析结果覆盖当前关联对象和产品明细，是否继续？')) {
+                        showPlanParseResult('已保留当前填写，未应用解析结果。', 'warn');
+                        return;
+                    }
+                }
+                applyPlanParseFromName(fileName);
+            }
+        }
+
+        function removePlanFile() {
+            document.getElementById('planFileInput').value = '';
+            document.getElementById('planFileChipWrap').innerHTML = '<label for="planFileInput" class="plan-file-placeholder" id="planFilePlaceholder">📎 选择文件</label>';
+            var parseEl = document.getElementById('planParseResult');
+            if (parseEl) { parseEl.style.display = 'none'; parseEl.innerHTML = ''; }
         }
 
         function openPlanForm() {
-            productRowCount = 0;
-            document.getElementById('productRowsContainer').innerHTML = '';
-            document.getElementById('productAmountTotal').textContent = '总额度（自动汇总）：0.00';
-            var parentSelect = document.getElementById('planParentId');
-            parentSelect.innerHTML = '<option value="">非结构化 / 结构化单产品（不指定母产品）</option>' + PARENT_PRODUCTS.map(function(parent) {
-                return '<option value="' + parent.id + '">' + parent.name + '</option>';
-            }).join('');
-            parentSelect.value = '';
+            clearPlanObjectSelection(false);
             removePlanFile();
-            // ===== 演示预填：全部字段自动填好，打开弹窗后可直接点"提交审批" =====
-            document.getElementById('planName').value = '2026年演示-碳金融投资计划';
-            document.getElementById('planRemark').value = '演示用：全部字段已预填，直接点提交审批';
-            addProductRow();
-            var tr = document.getElementById('productRow-1');
-            if (tr) {
-                tr.querySelector('.product-select').value = 'P004';
-                onPlanProductSelect(1);
-                tr.querySelector('.product-amount-input').value = '3000000';
-                tr.querySelector('.product-direction').value = '申购';
-                tr.querySelector('.product-operation').value = '开放式';
-                tr.querySelector('.product-invest-mode').value = '直销';
-                tr.querySelector('.product-hold-period').value = '6个月';
-                calcProductAmountTotal();
-            }
+            document.getElementById('planName').value = '2026年演示-投资计划';
+            document.getElementById('planRemark').value = '';
             document.getElementById('planFormModal').style.display = 'block';
         }
 
         function closePlanForm() { document.getElementById('planFormModal').style.display = 'none'; }
+
+        // 点击搜索框外部时收起候选面板
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.plan-object-search')) hidePlanObjectDropdown();
+        });
 
         function savePlanDraft() {
             var name = document.getElementById('planName').value;
@@ -866,13 +1335,17 @@
         function submitPlanApproval() {
             var name = document.getElementById('planName').value;
             if (!name) { alert('请填写计划书名称'); return; }
+            if (_planObjectMode === '') { alert('请先选择母产品或关联产品'); return; }
             var formProducts = getFormProducts();
-            if (formProducts.length === 0) { alert('请至少添加一个关联产品'); return; }
+            if (formProducts.length === 0) {
+                alert(_planObjectMode === 'parent' ? '请至少勾选一个子档' : '请至少添加一个关联产品');
+                return;
+            }
             var hasEmptyAmount = formProducts.some(function(fp) { return !fp.amount || fp.amount <= 0; });
-            if (hasEmptyAmount) { alert('请为每个关联产品填写额度'); return; }
+            if (hasEmptyAmount) { alert(_planObjectMode === 'parent' ? '请为已勾选的子档填写额度' : '请为每个关联产品填写额度'); return; }
             var hasEmptyDirection = formProducts.some(function(fp) { return !fp.direction; });
-            if (hasEmptyDirection) { alert('请为每个关联产品选择投资方向'); return; }
-            var parentId = document.getElementById('planParentId').value;
+            if (hasEmptyDirection) { alert(_planObjectMode === 'parent' ? '请为已勾选的子档选择投资方向' : '请为每个关联产品选择投资方向'); return; }
+            var parentId = _planSelectedParentId || '';
             var seenProducts = {};
             var hasDuplicate = formProducts.some(function(fp) {
                 if (seenProducts[fp.id]) return true;
@@ -882,7 +1355,8 @@
             if (hasDuplicate) { alert('同一子产品只能在计划书中填写一次，请合并或调整额度'); return; }
             var invalidParent = formProducts.some(function(fp) {
                 var product = getProductById(fp.id);
-                return parentId ? (!product || product.parentId !== parentId) : (product && product.parentId);
+                if (!product) return true;
+                return parentId ? product.parentId !== parentId : !!product.parentId;
             });
             if (invalidParent) { alert(parentId ? '子产品必须属于当前选择的母产品' : '结构化产品请先选择投资母产品'); return; }
             // 真实创建计划书记录（待审批）+ 审批中心记录（审批中，当前节点=风控审批）
