@@ -171,8 +171,11 @@
         }
         function _dvAmount(d) {
             if (d.arrivalAmount) return d.arrivalAmount;
-            // 兜底：兑付本金 + 兑付利息（新口径，交易员确认后才有值）
-            var paySum = (d.payPrincipal || 0) + (d.payInterest || 0);
+            // 兜底：多行明细或历史单产品口径的兑付本金 + 兑付利息（交易员确认后才有值）
+            var items = getDividendItems(d);
+            var paySum = items.length
+                ? items.reduce(function(sum, it) { return sum + (it.principal || 0) + (it.interest || 0); }, 0)
+                : ((d.payPrincipal || 0) + (d.payInterest || 0));
             if (paySum > 0) return Math.round(paySum * 100) / 100;
             return null;
         }
@@ -402,7 +405,7 @@
             var nowStr = _nowStr();
             var srcLabel = rec.source === 'ocr' ? '回单OCR' : 'Excel导入';
             var dv = {
-                productId: '', productName: '', innerCode: '', externalCode: '',
+                productId: '', productName: '', innerCode: '', externalCode: '', items: [],
                 initiator: role.label, divDate: arrDate, payPrincipal: 0, payInterest: 0,
                 source: srcLabel, sourceFile: rec.fileName,
                 arrivalAmount: isNaN(amount) ? 0 : amount,
@@ -576,18 +579,35 @@
             if (d.remark) {
                 html += '<div class="detail-section-title">备注</div><div>' + d.remark + '</div>';
             }
-            // ===== 交易员确认信息（关联产品 + 兑付本金/兑付利息，单独分区） =====
+            // ===== 交易员确认信息（多行子产品明细 + 兑付本金/兑付利息） =====
             html += '<div class="detail-section-title">交易员确认信息</div>';
-            html += '<div class="detail-info-grid">';
-            html += '<div style="grid-column:1/-1;"><label>关联产品</label><div>' + (d.productName ? d.productName : '<span style="color:var(--text-muted);">待交易员关联</span>') + (d.innerCode ? ' <span class="text-mono" style="color:var(--text-muted);">(' + d.innerCode + ')</span>' : '') + '</div></div>';
-            html += '<div><label>兑付本金</label><div class="text-mono">' + (d.productId ? _fmtMoney(d.payPrincipal) + ' 元' : '<span style="color:var(--text-muted);">待交易员确认</span>') + '</div></div>';
-            html += '<div><label>兑付利息</label><div class="text-mono">' + (d.productId ? _fmtMoney(d.payInterest) + ' 元' : '<span style="color:var(--text-muted);">待交易员确认</span>') + '</div></div>';
-            if (d.traderConfirmUser) {
-                html += '<div><label>确认人</label><div>' + d.traderConfirmUser + '</div></div>';
-                html += '<div><label>确认时间</label><div class="text-mono">' + d.traderConfirmTime + '</div></div>';
-                if (d.traderRemark) html += '<div style="grid-column:1/-1;"><label>确认备注</label><div>' + d.traderRemark + '</div></div>';
+            var dvItems = getDividendItems(d);
+            if (dvItems.length) {
+                html += '<div class="detail-info-grid">';
+                html += '<div style="grid-column:1/-1;"><label>关联子产品</label><div>共 ' + dvItems.length + ' 只' + (d.productName ? '：' + d.productName : '') + '</div></div>';
+                html += '<div style="grid-column:1/-1;"><table class="data-table" style="width:100%;"><thead><tr><th>子产品</th><th>内部编码</th><th>兑付本金(元)</th><th>兑付利息(元)</th><th>备注</th></tr></thead><tbody>';
+                var dvTp = 0, dvTi = 0;
+                dvItems.forEach(function(it) {
+                    var p = PRODUCTS.find(function(x) { return x.id === it.productId; });
+                    var name = p ? getProductDisplayName(p) : (it.productName || it.productId || '-');
+                    dvTp += it.principal || 0; dvTi += it.interest || 0;
+                    html += '<tr><td>' + name + '</td><td class="text-mono">' + (p ? (p.hengtaiCode || '-') : '-') + '</td><td class="text-mono">' + _fmtMoney(it.principal) + '</td><td class="text-mono">' + _fmtMoney(it.interest) + '</td><td>' + (it.remark || '-') + '</td></tr>';
+                });
+                html += '<tr><td><b>合计</b></td><td>-</td><td class="text-mono"><b>' + _fmtMoney(dvTp) + '</b></td><td class="text-mono"><b>' + _fmtMoney(dvTi) + '</b></td><td>-</td></tr>';
+                html += '</tbody></table></div>';
+                if (d.traderConfirmUser) {
+                    html += '<div><label>确认人</label><div>' + d.traderConfirmUser + '</div></div>';
+                    html += '<div><label>确认时间</label><div class="text-mono">' + d.traderConfirmTime + '</div></div>';
+                    if (d.traderRemark) html += '<div style="grid-column:1/-1;"><label>确认备注</label><div>' + d.traderRemark + '</div></div>';
+                }
+                html += '</div>';
+            } else {
+                html += '<div class="detail-info-grid">';
+                html += '<div style="grid-column:1/-1;"><label>关联产品</label><div><span style="color:var(--text-muted);">待交易员关联</span></div></div>';
+                html += '<div><label>兑付本金</label><div class="text-mono"><span style="color:var(--text-muted);">待交易员确认</span></div></div>';
+                html += '<div><label>兑付利息</label><div class="text-mono"><span style="color:var(--text-muted);">待交易员确认</span></div></div>';
+                html += '</div>';
             }
-            html += '</div>';
             // ===== 审批流程：步骤条 + 节点明细表（含多次驳回留痕） =====
             html += _buildDividendFlowHtml(d);
 

@@ -756,13 +756,13 @@
             d.status = '已完成';
             d.history.push({ user: role.label, action: '交易员确认（批量）', time: nowStr, remark: d.traderRemark });
             _finalizeDividendVoucher(d, role.label, nowStr);
-            // 持仓联动：本金直接冲减持仓 + 利息记累计 + 释放计划书额度 + 已退出自动判定（入账利息=兑付利息）
-            var prod = PRODUCTS.find(function(p) { return p.id === d.productId; });
-            if (prod) {
-                var ppAmt = d.payPrincipal || 0;
-                var principalAmount = applyDividendHolding(prod, ppAmt, d.payInterest || 0, d.id);
+            // 持仓联动（按行）：本金冲减持仓 + 利息记累计 + 释放计划书额度
+            getDividendItems(d).forEach(function(it) {
+                var prod = PRODUCTS.find(function(p) { return p.id === it.productId; });
+                if (!prod) return;
+                var principalAmount = applyDividendHolding(prod, it.principal || 0, it.interest || 0, d.id);
                 if (principalAmount > 0) releasePlanQuota(prod.id, principalAmount);
-            }
+            });
         }
 
         function resetApprovalFilters() {
@@ -883,6 +883,16 @@
             html += _infoItem('投资组', plan.group);
             html += _infoItem('投资经理', plan.creator);
             html += _infoItem('交易员', plan.trader);
+            html += _infoItem('投资主体', plan.investEntity);
+            html += _infoItem('评级机构', plan.ratingAgency);
+            html += _infoItem('交易场所', plan.tradeVenue);
+            html += _infoItem('发行规模', plan.issueScale ? plan.issueScale + ' 万元' : '-');
+            html += _infoItem('投资层级', plan.trancheLevels);
+            html += _infoItem('预期投资规模', plan.expectedInvestAmount ? plan.expectedInvestAmount + ' 万元' : '-');
+            html += _infoItem('预期收益率', plan.expectedYield ? plan.expectedYield + '%' : '-');
+            html += _infoItem('预计交易时间', plan.expectedTradeTime);
+            html += _infoItem('预期投资期限', plan.expectedInvestTerm);
+            if (plan.investSuggestion) html += _infoItem('投资分析及建议', plan.investSuggestion, true);
             var planFileVal = plan.file
                 ? '<span class="plan-file-link" onclick="viewPlanFile(\'' + String(plan.file).replace(/'/g, "\\'") + '\')">📄 ' + plan.file + '</span><span style="font-size:11px;color:var(--text-muted);margin-left:4px;">点击查看</span>'
                 : '-';
@@ -1162,6 +1172,8 @@
             }
             var prod = d.productId ? PRODUCTS.find(function(p) { return p.id === d.productId; }) : null;
             var displayName = prod ? getProductDisplayName(prod) : d.productName;
+            var dvItemCount = getDividendItems(d).length;
+            if (dvItemCount > 1) displayName = d.productName || (displayName + ' 等 ' + dvItemCount + ' 只子产品');
             return {
                 id: d.id,
                 type: '兑息兑付确认',
@@ -1188,42 +1200,47 @@
             });
         }
 
-        // 交易员确认即流程结束：后台静默生成凭证 + 财务变动记录 + 待还款资金池记录（界面不展示凭证/iBor环节）
+        // 交易员确认即流程结束：后台静默生成凭证 + 财务变动记录（按行）+ 待还款资金池记录（整笔到账）
         function _finalizeDividendVoucher(d, roleLabel, nowStr) {
+            var items = getDividendItems(d);
             // 兑付金额口径：实际到账金额优先（无到账信息的按应付合计兜底：兑付本金+兑付利息，6 位小数）
             var _dvAmount = (d.arrivalAmount !== undefined && d.arrivalAmount !== null && d.arrivalAmount !== '' && !isNaN(Number(d.arrivalAmount)))
                 ? Number(d.arrivalAmount)
                 : Math.round(((d.payPrincipal || 0) + (d.payInterest || 0)) * 1000000) / 1000000;
             var voucherSeq = 1;
             VOUCHERS.forEach(function(v) { if (v.id && v.id.indexOf('VCH' + d.divDate.replace(/-/g,'')) === 0) voucherSeq++; });
-            var voucherId = 'VCH' + d.divDate.replace(/-/g,'') + String(voucherSeq).padStart(3,'0');
-            VOUCHERS.push({
-                id: voucherId,
-                summary: d.productName + '兑息兑付(本金' + _fmtPM(d.payPrincipal) + '元/利息' + _fmtPM(d.payInterest) + '元)',
-                debitAccount: '1122-应收利息',
-                creditAccount: '6001-投资收益',
-                amount: _dvAmount,
-                maker: roleLabel,
-                makeTime: nowStr
-            });
-            d.voucherId = voucherId;
-
             var frSeq = 1;
             FINANCES.forEach(function(f) { if (f.id && f.id.indexOf('FR' + d.divDate.replace(/-/g,'')) === 0) frSeq++; });
-            FINANCES.push({
-                id: 'FR' + d.divDate.replace(/-/g,'') + String(frSeq).padStart(3,'0'),
-                productId: d.productId,
-                productName: d.productName,
-                changeType: '兑息兑付',
-                changeDate: d.divDate,
-                changeAmount: _dvAmount,
-                voucherStatus: '待确认',
-                createMethod: '系统自动生成',
-                source: '兑息兑付流程',
-                voucherId: voucherId
+            var voucherIds = [];
+            items.forEach(function(it) {
+                var rowAmount = Math.round(((it.principal || 0) + (it.interest || 0)) * 1000000) / 1000000;
+                var voucherId = 'VCH' + d.divDate.replace(/-/g,'') + String(voucherSeq++).padStart(3,'0');
+                VOUCHERS.push({
+                    id: voucherId,
+                    summary: (it.productName || d.productName || '') + '兑息兑付(本金' + _fmtPM(it.principal) + '元/利息' + _fmtPM(it.interest) + '元)',
+                    debitAccount: '1122-应收利息',
+                    creditAccount: '6001-投资收益',
+                    amount: rowAmount,
+                    maker: roleLabel,
+                    makeTime: nowStr
+                });
+                voucherIds.push(voucherId);
+                FINANCES.push({
+                    id: 'FR' + d.divDate.replace(/-/g,'') + String(frSeq++).padStart(3,'0'),
+                    productId: it.productId,
+                    productName: it.productName,
+                    changeType: '兑息兑付',
+                    changeDate: d.divDate,
+                    changeAmount: rowAmount,
+                    voucherStatus: '待确认',
+                    createMethod: '系统自动生成',
+                    source: '兑息兑付流程',
+                    voucherId: voucherId
+                });
             });
+            d.voucherId = voucherIds.join(',');
 
-            // 兑息兑付款划回公司：生成待还款记录（进入待还款资金池）；入池挂载对账快照：兑付本金/兑付利息/实际到账/差额/差额备注（后续不受兑付单变更影响）
+            // 兑息兑付款划回公司：整笔到账生成一条待还款记录（含对账快照）
             createRepayItem('兑息兑付', d.id, d.productId, d.productName, _dvAmount, {
                 payPrincipal: d.payPrincipal,
                 payInterest: d.payInterest,
@@ -1231,6 +1248,22 @@
                 diffAmount: d.diffAmount,
                 diffRemark: d.diffRemark
             });
+        }
+
+        // 多行明细只读展示（已确认单据）
+        function _dvItemsHtml(d) {
+            var items = getDividendItems(d);
+            if (!items.length) return '';
+            var html = '<table class="apply-product-table"><thead><tr><th>子产品</th><th>内部编码</th><th>兑付本金(元)</th><th>兑付利息(元)</th><th>备注</th></tr></thead><tbody>';
+            var tp = 0, ti = 0;
+            items.forEach(function(it) {
+                var p = PRODUCTS.find(function(x) { return x.id === it.productId; });
+                var name = p ? getProductDisplayName(p) : (it.productName || it.productId || '-');
+                tp += it.principal || 0; ti += it.interest || 0;
+                html += '<tr><td>' + name + '</td><td>' + (p ? (p.hengtaiCode || '-') : '-') + '</td><td style="text-align:right;">' + _fmtPM(it.principal) + '</td><td style="text-align:right;">' + _fmtPM(it.interest) + '</td><td>' + (it.remark || '-') + '</td></tr>';
+            });
+            html += '<tr><td><b>合计</b></td><td>-</td><td style="text-align:right;"><b>' + _fmtPM(tp) + '</b></td><td style="text-align:right;"><b>' + _fmtPM(ti) + '</b></td><td>-</td></tr>';
+            return html + '</tbody></table>';
         }
 
         function renderDividendDetail(a) {
@@ -1300,42 +1333,26 @@
                 body += '</div>';
             }
 
-            // ===== 兑息兑付确认（关联产品 + 兑付数据 + 提交） =====
+            // ===== 兑息兑付确认（多行子产品明细 + 兑付数据 + 提交） =====
             if (isTraderStep && canEdit) {
-                // --- ① 关联产品：直接选定产品，兑付本金按持仓金额口径冲减持仓 ---
-                body += '<div class="detail-section-title">关联产品（兑付本金按持仓金额口径冲减持仓）</div>';
-                body += '<div class="form-group"><label style="' + _labelStyle + '">兑付产品 <span style="color:var(--danger);">*</span></label><select id="dvProductSelect" style="' + _inputStyle + '" onchange="onDvProductSelectChange(this)">'
-                    + '<option value="">请选择持仓产品</option>'
-                    + _dvEligibleProducts().map(function(p) {
-                        var parent = p.parentId ? getParentProduct(p.parentId) : null;
-                        var label = parent ? parent.name + ' / ' + (p.trancheLevel || p.shortName) + ' / ' + p.hengtaiCode : p.name;
-                        return '<option value="' + p.id + '">' + label + '（持仓金额 ' + _fmtPM(p.holdAmount) + ' 元）</option>';
-                    }).join('')
-                    + '</select></div>';
-                body += '<div id="dvSelProdTip" style="font-size:var(--font-size-xs);color:var(--text-muted);margin-bottom:10px;"></div>';
-
-                // --- ② 兑付数据（只填本金与利息；系统校验本金+利息=到账金额；支持万元/元单位切换，默认万元） ---
-                body += '<div class="detail-section-title">兑付数据</div>';
+                // --- ① 子产品明细：一行一只子产品，支持增删；同一子产品不可重复 ---
+                body += '<div class="detail-section-title">子产品明细（按行填写兑付本金和兑付利息，合计须等于到账金额）</div>';
                 body += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">'
                     + '<span style="font-size:var(--font-size-xs);color:var(--text-muted);">金额单位</span>'
                     + '<div style="display:inline-flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">'
                     + '<button id="dvUnitWan" onclick="setDvUnit(\'wan\')" style="padding:4px 14px;font-size:var(--font-size-xs);border:none;cursor:pointer;">万元</button>'
                     + '<button id="dvUnitYuan" onclick="setDvUnit(\'yuan\')" style="padding:4px 14px;font-size:var(--font-size-xs);border:none;cursor:pointer;">元</button>'
                     + '</div>'
-                    + '<span style="font-size:var(--font-size-xs);color:var(--text-muted);">默认万元（2 位小数）；切换为元后保留 6 位小数</span></div>';
-                body += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;">';
-                body += '<div class="form-group"><label style="' + _labelStyle + '">兑付日期</label><div style="padding:6px 8px;font-size:var(--font-size-sm);">' + d.divDate + '</div></div>';
-                body += '<div class="form-group"><label style="' + _labelStyle + '">兑付本金(<span class="dvUnitLabel">万元</span>)</label><input type="number" step="0.01" id="divEditPrincipal" style="' + _inputStyle + '" value="' + (d.payPrincipal ? (d.payPrincipal / 10000).toFixed(2) : '') + '" placeholder="纯付息填 0；按持仓金额口径冲减持仓" oninput="recalcDvPanel()"></div>';
-                body += '<div class="form-group"><label style="' + _labelStyle + '">兑付利息(<span class="dvUnitLabel">万元</span>) <span style="color:var(--danger);">*</span></label><input type="number" step="0.01" id="divEditInterest" style="' + _inputStyle + '" value="' + (d.payInterest ? (d.payInterest / 10000).toFixed(2) : '') + '" placeholder="交易员按兑付公告填写" oninput="recalcDvPanel()"></div>';
-                body += '<div class="form-group"><label style="' + _labelStyle + '">备注</label><input type="text" id="divEditRemark" style="' + _inputStyle + '" value="' + (d.remark || '') + '"></div>';
-                // 对账结果（系统实时提示）：本金+利息 须等于到账金额
-                body += '<div id="dvReconTip" style="grid-column:1/-1;display:none;font-size:var(--font-size-xs);"></div>';
-                // 参考条（系统算，只读）：当前持仓本金 + 每百元应计本金/利息
-                body += '<div style="grid-column:1/-1;background:var(--info-bg);border:1px solid #BFDBFE;border-radius:var(--radius);padding:8px 12px;font-size:var(--font-size-xs);color:var(--primary-active);line-height:1.9;">'
-                    + '当前持仓本金：<b id="dvHoldPrincipalShow">-</b> 元　｜　每百元应计本金：<b id="dvPer100Principal">-</b> 元　｜　每百元应计利息：<b id="dvPer100Interest">-</b> 元'
-                    + '<br>当前集中度 → 预计兑付后集中度（参考）：<b id="dvConcentrationRef">-</b>'
-                    + '<br><span style="color:var(--text-muted);">每百元应计 = 兑付金额 ÷ 当前持仓本金 × 100（随填写实时计算，供核对兑付公告）；纯利息不改变集中度</span></div>';
-                body += '</div>';
+                    + '<span style="font-size:var(--font-size-xs);color:var(--text-muted);">默认万元（2 位小数）；切换为元后保留 6 位小数</span>'
+                    + '<button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="addDvItemRow()">＋ 添加明细行</button>'
+                    + '</div>';
+                body += '<div id="dvItemRows"></div>';
+
+                // --- ② 对账与集中度参考（系统实时计算） ---
+                body += '<div id="dvReconTip" style="display:none;font-size:var(--font-size-xs);margin:8px 0;"></div>';
+                body += '<div style="background:var(--info-bg);border:1px solid #BFDBFE;border-radius:var(--radius);padding:8px 12px;font-size:var(--font-size-xs);color:var(--primary-active);line-height:1.9;margin-bottom:10px;">'
+                    + '当前集中度 → 预计兑付后集中度（参考）：<b id="dvConcentrationRef">-</b>'
+                    + '<br><span style="color:var(--text-muted);">纯利息只计入收益、不改变集中度；部分兑付不改变份额；兑付本金等于当前持仓金额时视为整档兑付，注销份额后才重算集中度</span></div>';
 
                 // --- ③ 提交 ---
                 body += '<div class="form-group"><label style="' + _labelStyle + '">确认备注 / 驳回原因</label><textarea id="divTraderRemark" rows="2" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);font-size:var(--font-size-sm);resize:vertical;" placeholder="选填；确认时作为备注，驳回时作为驳回原因"></textarea></div>';
@@ -1344,13 +1361,14 @@
                 body += '<div class="detail-section-title">兑息兑付信息</div>';
                 body += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
                 body += _infoItem('兑付日期', d.divDate);
-                body += _infoItem('兑付本金', _fmtPM(d.payPrincipal) + ' 元');
-                body += _infoItem('兑付利息', _fmtPM(d.payInterest) + ' 元');
-                body += _infoItem('备注', d.remark, true);
+                body += _infoItem('兑付本金合计', _fmtPM(d.payPrincipal) + ' 元');
+                body += _infoItem('兑付利息合计', _fmtPM(d.payInterest) + ' 元');
+                if (d.remark) body += _infoItem('备注', d.remark, true);
                 if (d.diffAmount) {
                     body += _infoItem('差额', _fmtPM(d.diffAmount) + ' 元（并入利息入账' + (d.diffRemark && d.diffRemark !== '差额并入利息入账' ? '：' + d.diffRemark : '') + '）', true);
                 }
                 body += '</div>';
+                body += _dvItemsHtml(d);
                 if (d.traderConfirmUser) {
                     body += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
                     body += _infoItem('交易员确认', d.traderConfirmUser + ' ' + d.traderConfirmTime + (d.traderModified ? '（已修改字段）' : ''));
@@ -1366,7 +1384,7 @@
             body += renderStepTable(a.steps);
 
             document.getElementById('detailModalBody').innerHTML = body;
-            if (isTraderStep && canEdit) { _dvCurArrival = d.arrivalAmount || 0; _dvUnit = 'wan'; initDvProductSel(d.productId); _applyDvUnitUI(); recalcDvPanel(); }
+            if (isTraderStep && canEdit) { _dvCurArrival = d.arrivalAmount || 0; _dvUnit = 'wan'; renderDvItemRows(getDividendItems(d)); _applyDvUnitUI(); recalcDvPanel(); }
             var footer = document.getElementById('detailModalFooter');
             var footerHtml = '<button class="btn btn-ghost" onclick="closeDetailModal()">关闭</button>';
             if (canEdit) {
@@ -1379,24 +1397,89 @@
             document.getElementById('detailModal').style.display = 'block';
         }
 
-        // ===== 关联产品运行时状态（直接选定产品；兑付本金按持仓金额口径冲减） =====
-        var _dvSelPid = '';
-        // ===== 金额单位切换（万元/元，默认万元；元 6 位小数、万元 2 位小数） =====
+        // ===== 兑息兑付多行明细运行时状态 =====
+        // 金额单位切换（万元/元，默认万元；元 6 位小数、万元 2 位小数）
         var _dvUnit = 'wan';
         var _dvCurArrival = 0; // 当前单据到账金额（元），供对账结果实时提示
+
+        function _dvUnitFromYuan(yuan) {
+            if (yuan === undefined || yuan === null || yuan === '' || isNaN(Number(yuan))) return '';
+            var v = Number(yuan);
+            return _dvUnit === 'wan' ? (v / 10000).toFixed(2) : (Math.round(v * 1000000) / 1000000).toFixed(6);
+        }
+        function _dvProductOptions(selectedId) {
+            return '<option value="">请选择子产品</option>' + _dvEligibleProducts().map(function(p) {
+                var parent = p.parentId ? getParentProduct(p.parentId) : null;
+                var label = parent ? parent.name + ' / ' + (p.trancheLevel || p.shortName) + ' / ' + p.hengtaiCode : p.name;
+                return '<option value="' + p.id + '"' + (p.id === selectedId ? ' selected' : '') + '>' + label + '（持仓金额 ' + _fmtPM(p.holdAmount) + ' 元）</option>';
+            }).join('');
+        }
+        function _dvItemRowHtml(item) {
+            item = item || {};
+            var inputStyle = 'width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius);font-size:var(--font-size-sm);';
+            var labelStyle = 'font-size:var(--font-size-xs);color:var(--text-muted);';
+            var unit = _dvUnit === 'wan' ? '万元' : '元';
+            var step = _dvUnit === 'wan' ? '0.01' : '0.000001';
+            return '<div class="dv-item-row" style="display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px;">'
+                + '<div class="form-group" style="margin-bottom:0;"><label style="' + labelStyle + '">子产品 <span style="color:var(--danger);">*</span></label>'
+                + '<select class="dvItemProduct" style="' + inputStyle + '" onchange="recalcDvPanel()">' + _dvProductOptions(item.productId) + '</select></div>'
+                + '<div class="form-group" style="margin-bottom:0;"><label style="' + labelStyle + '">兑付本金(<span class="dvUnitLabel">' + unit + '</span>)</label>'
+                + '<input type="number" min="0" step="' + step + '" class="dvItemPrincipal" style="' + inputStyle + '" value="' + _dvUnitFromYuan(item.principal) + '" placeholder="纯付息填 0" oninput="recalcDvPanel()"></div>'
+                + '<div class="form-group" style="margin-bottom:0;"><label style="' + labelStyle + '">兑付利息(<span class="dvUnitLabel">' + unit + '</span>) <span style="color:var(--danger);">*</span></label>'
+                + '<input type="number" min="0" step="' + step + '" class="dvItemInterest" style="' + inputStyle + '" value="' + _dvUnitFromYuan(item.interest) + '" placeholder="按兑付公告填写" oninput="recalcDvPanel()"></div>'
+                + '<div class="form-group" style="margin-bottom:0;"><label style="' + labelStyle + '">备注</label>'
+                + '<input type="text" class="dvItemRemark" style="' + inputStyle + '" value="' + (item.remark || '') + '"></div>'
+                + '<button class="btn btn-ghost btn-sm" onclick="removeDvItemRow(this)">删除</button>'
+                + '</div>';
+        }
+        function renderDvItemRows(items) {
+            var container = document.getElementById('dvItemRows');
+            if (!container) return;
+            var list = (items && items.length) ? items : [{}];
+            container.innerHTML = list.map(_dvItemRowHtml).join('');
+        }
+        function addDvItemRow() {
+            var container = document.getElementById('dvItemRows');
+            if (!container) return;
+            container.insertAdjacentHTML('beforeend', _dvItemRowHtml({}));
+            recalcDvPanel();
+        }
+        function removeDvItemRow(btn) {
+            var container = document.getElementById('dvItemRows');
+            var rows = container ? container.querySelectorAll('.dv-item-row') : [];
+            if (rows.length <= 1) { alert('至少保留一行子产品明细'); return; }
+            var row = btn ? btn.closest('.dv-item-row') : null;
+            if (row) row.remove();
+            recalcDvPanel();
+        }
+        // 收集多行明细：金额统一换算为元
+        function _dvRows() {
+            var rows = [];
+            document.querySelectorAll('#dvItemRows .dv-item-row').forEach(function(row) {
+                var pEl = row.querySelector('.dvItemPrincipal');
+                var iEl = row.querySelector('.dvItemInterest');
+                var toYuan = function(v) {
+                    var n = parseFloat(v);
+                    if (isNaN(n)) return 0;
+                    var y = _dvUnit === 'wan' ? n * 10000 : n;
+                    return Math.round(y * 1000000) / 1000000;
+                };
+                rows.push({
+                    productId: row.querySelector('.dvItemProduct').value,
+                    principal: toYuan(pEl.value),
+                    interest: toYuan(iEl.value),
+                    interestFilled: iEl.value !== '',
+                    remark: row.querySelector('.dvItemRemark').value.trim()
+                });
+            });
+            return rows;
+        }
         function setDvUnit(unit) {
             if (unit !== 'wan' && unit !== 'yuan') return;
             if (unit === _dvUnit) { _applyDvUnitUI(); return; }
-            // 切换前把已填数值按旧单位换算为元，再按新单位回填
-            ['divEditPrincipal', 'divEditInterest'].forEach(function(id) {
-                var el = document.getElementById(id);
-                if (!el || el.value === '') return;
-                var v = parseFloat(el.value);
-                if (isNaN(v)) return;
-                var yuan = _dvUnit === 'wan' ? v * 10000 : v;
-                el.value = unit === 'wan' ? (yuan / 10000).toFixed(2) : (Math.round(yuan * 1000000) / 1000000).toFixed(6);
-            });
+            var rows = _dvRows(); // 已换算为元
             _dvUnit = unit;
+            renderDvItemRows(rows);
             _applyDvUnitUI();
             recalcDvPanel();
         }
@@ -1410,86 +1493,67 @@
             var label = _dvUnit === 'wan' ? '万元' : '元';
             document.querySelectorAll('#detailModalBody .dvUnitLabel').forEach(function(s) { s.textContent = label; });
             var step = _dvUnit === 'wan' ? '0.01' : '0.000001';
-            var pEl = document.getElementById('divEditPrincipal');
-            var iEl = document.getElementById('divEditInterest');
-            if (pEl) pEl.step = step;
-            if (iEl) iEl.step = step;
+            document.querySelectorAll('#detailModalBody .dvItemPrincipal, #detailModalBody .dvItemInterest').forEach(function(el) { el.step = step; });
         }
-        // 输入值按当前单位换算为元（6 位小数）
-        function _dvInputToYuan(id) {
-            var el = document.getElementById(id);
-            var v = parseFloat(el && el.value);
-            if (isNaN(v)) return 0;
-            var yuan = _dvUnit === 'wan' ? v * 10000 : v;
-            return Math.round(yuan * 1000000) / 1000000;
-        }
-        function initDvProductSel(pid) {
-            _dvSelPid = (pid && _dvEligibleProducts().some(function(p) { return p.id === pid; })) ? pid : '';
-            var sel = document.getElementById('dvProductSelect');
-            if (sel) sel.value = _dvSelPid;
-            _refreshDvSelUI();
-        }
-        function onDvProductSelectChange(el) {
-            _dvSelPid = el.value;
-            _refreshDvSelUI();
-            recalcDvPanel();
-        }
-        // 持仓提示
-        function _refreshDvSelUI() {
-            var tip = document.getElementById('dvSelProdTip');
-            if (!tip) return;
-            var prod = PRODUCTS.find(function(p) { return p.id === _dvSelPid; });
-            if (prod) {
-                var parent = prod.parentId ? getParentProduct(prod.parentId) : null;
-                var stats = parent ? getParentStats(parent.id) : null;
-                var parentText = parent && stats ? '母产品：' + parent.name + '；当前集中度 ' + stats.concentrationText + '；' : '';
-                tip.innerHTML = parentText + '已选产品持仓金额：<b>' + _fmtPM(prod.holdAmount) + '</b> 元，内部编码 ' + (prod.hengtaiCode || '-') + '；纯利息不影响集中度，兑付本金不可超过持仓金额，确认后按持仓金额口径冲减持仓。';
-            } else {
-                tip.innerHTML = '请选择兑付产品（同一笔兑付仅关联一只产品）。';
-            }
-        }
-        // 参考条刷新：当前持仓本金 + 每百元应计本金/利息（系统算，只读，随填写实时计算）；对账结果实时提示
+        // 参考条刷新：逐行持仓校验 + 本息合计对账 + 集中度参考（系统算，只读，随填写实时计算）
         function recalcDvPanel() {
-            var prod = PRODUCTS.find(function(p) { return p.id === _dvSelPid; });
-            var holdAmount = prod ? (prod.holdAmount || 0) : 0;
-            var payP = _dvInputToYuan('divEditPrincipal');
-            var payI = _dvInputToYuan('divEditInterest');
-            var holdEl = document.getElementById('dvHoldPrincipalShow');
-            if (holdEl) holdEl.textContent = prod ? _fmtPM(holdAmount) : '-';
-            var p100P = document.getElementById('dvPer100Principal');
-            var p100I = document.getElementById('dvPer100Interest');
-            if (p100P) p100P.textContent = (prod && holdAmount > 0) ? _fmtPM(Math.round(payP / holdAmount * 100 * 10000) / 10000) : '-';
-            if (p100I) p100I.textContent = (prod && holdAmount > 0) ? _fmtPM(Math.round(payI / holdAmount * 100 * 10000) / 10000) : '-';
-            // 当前集中度 → 预计兑付后集中度（参考）：部分兑付不改变份额；整档全额兑付时分子分母同步扣减
+            var rows = _dvRows().filter(function(r) { return r.productId; });
+            var totalP = 0, totalI = 0;
+            var seen = {};
+            var duplicate = false, overHold = false;
+            rows.forEach(function(r) {
+                totalP += r.principal; totalI += r.interest;
+                if (seen[r.productId]) duplicate = true;
+                seen[r.productId] = true;
+                var p = PRODUCTS.find(function(x) { return x.id === r.productId; });
+                if (p && r.principal > (p.holdAmount || 0) + 0.000001) overHold = true;
+            });
+            totalP = Math.round(totalP * 1000000) / 1000000;
+            totalI = Math.round(totalI * 1000000) / 1000000;
+            // 集中度参考：仅整档兑付的行才扣减份额
             var concEl = document.getElementById('dvConcentrationRef');
             if (concEl) {
-                var concParent = prod && prod.parentId ? getParentProduct(prod.parentId) : null;
+                var firstProd = rows.length ? PRODUCTS.find(function(x) { return x.id === rows[0].productId; }) : null;
+                var concParent = firstProd && firstProd.parentId ? getParentProduct(firstProd.parentId) : null;
                 var concStats = concParent ? getParentStats(concParent.id) : null;
                 if (concParent && concStats && (concParent.outstandingShares || 0) > 0) {
-                    var childShares = getProductHoldShares(prod);
-                    var isFullRedeem = payP > 0 && payP >= (prod.holdAmount || 0) - 0.01;
-                    if (isFullRedeem) {
-                        var trancheShares = (prod.totalScale || 0) / (prod.faceValue || 100) / 10000;
-                        var afterHold = Math.max(concStats.holdShares - childShares, 0);
-                        var afterOutstanding = Math.max((concParent.outstandingShares || 0) - trancheShares, 0);
-                        var afterText = afterOutstanding > 0 ? (afterHold / afterOutstanding * 100).toFixed(2) + '%' : '0.00%';
-                        concEl.textContent = concStats.concentrationText + ' → ' + afterText;
-                    } else {
-                        concEl.textContent = concStats.concentrationText + ' → ' + concStats.concentrationText + '（部分兑付不改变份额）';
-                    }
+                    var afterHold = concStats.holdShares;
+                    var afterOutstanding = concParent.outstandingShares;
+                    var hasFull = false;
+                    rows.forEach(function(r) {
+                        var p = PRODUCTS.find(function(x) { return x.id === r.productId; });
+                        if (!p || p.parentId !== concParent.id) return;
+                        if (r.principal > 0 && r.principal >= (p.holdAmount || 0) - 0.01) {
+                            hasFull = true;
+                            afterHold -= getProductHoldShares(p);
+                            afterOutstanding -= (p.totalScale || 0) / (p.faceValue || 100) / 10000;
+                        }
+                    });
+                    afterHold = Math.max(afterHold, 0);
+                    afterOutstanding = Math.max(afterOutstanding, 0);
+                    var afterText = hasFull
+                        ? (afterOutstanding > 0 ? (afterHold / afterOutstanding * 100).toFixed(2) + '%' : '0.00%')
+                        : concStats.concentrationText + '（部分兑付不改变份额）';
+                    concEl.textContent = concStats.concentrationText + ' → ' + afterText;
                 } else {
                     concEl.textContent = '—';
                 }
             }
-            // 对账结果：本息合计须等于到账金额，不等则实时提示
+            // 对账结果：本息合计须等于到账金额；重复子产品、超持仓实时提示
             var tip = document.getElementById('dvReconTip');
             if (tip) {
-                var payable = Math.round((payP + payI) * 1000000) / 1000000;
-                if ((payP > 0 || payI > 0) && Math.abs(_dvCurArrival - payable) >= 0.000001) {
+                var payable = Math.round((totalP + totalI) * 1000000) / 1000000;
+                var msgs = [];
+                if (duplicate) msgs.push('同一子产品在同一笔兑付中只能填写一次');
+                if (overHold) msgs.push('兑付本金不能大于该子产品当前持仓金额');
+                if ((totalP > 0 || totalI > 0) && Math.abs(_dvCurArrival - payable) >= 0.000001) {
+                    msgs.push('本息合计 ' + _fmtPM(payable) + ' 元，须等于到账金额 ' + _fmtPM(_dvCurArrival) + ' 元');
+                }
+                if (msgs.length) {
                     tip.style.display = '';
                     tip.style.color = 'var(--danger)';
-                    tip.innerHTML = '对账结果：本息合计 <b>' + _fmtPM(payable) + '</b> 元，本金 + 利息 须等于到账金额（' + _fmtPM(_dvCurArrival) + ' 元），请核对后修改';
-                } else if (payP > 0 || payI > 0) {
+                    tip.innerHTML = '对账校验：' + msgs.join('；');
+                } else if (totalP > 0 || totalI > 0) {
                     tip.style.display = '';
                     tip.style.color = 'var(--success, #0B975C)';
                     tip.innerHTML = '对账结果：本息合计 <b>' + _fmtPM(payable) + '</b> 元，与到账金额一致';
@@ -1508,58 +1572,79 @@
             var now = new Date();
             var nowStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
 
-            // 1. 关联产品校验：必须选定持仓产品
-            var prod = PRODUCTS.find(function(p) { return p.id === _dvSelPid; });
-            if (!prod) { alert('请先选定兑付产品'); return; }
-            var holdAmount = prod.holdAmount || 0;
-
-            // 2. 到账金额与兑付日期由财务发起时确定，交易员不可修改
+            // 1. 到账金额由财务发起时确定，交易员不可修改
             var arrA = d.arrivalAmount || 0;
             if (arrA <= 0) { alert('该单据无到账金额，请联系财务核对'); return; }
 
-            // 3. 校验兑付数据（兑付本金非必填、兑付利息必填；本金+利息须等于到账金额）
-            var newDate = d.divDate;
-            var payP = _dvInputToYuan('divEditPrincipal');
-            var payI = _dvInputToYuan('divEditInterest');
-            var newRemark = document.getElementById('divEditRemark').value;
+            // 2. 多行明细校验：至少一行；每行选定子产品；同一子产品不可重复；本金不超持仓；利息必填
+            var rows = _dvRows().filter(function(r) { return r.productId || r.principal > 0 || r.interest > 0; });
+            if (!rows.length) { alert('请至少关联一只子产品'); return; }
+            var seen = {};
+            var items = [];
+            var totalP = 0, totalI = 0;
+            for (var i = 0; i < rows.length; i++) {
+                var r = rows[i];
+                if (!r.productId) { alert('第 ' + (i + 1) + ' 行请选择子产品'); return; }
+                var prod = PRODUCTS.find(function(p) { return p.id === r.productId; });
+                if (!prod) { alert('第 ' + (i + 1) + ' 行子产品不存在或不在权限范围内'); return; }
+                if (seen[r.productId]) { alert('同一子产品在同一笔兑付中只能填写一次'); return; }
+                seen[r.productId] = true;
+                if (r.interestFilled === false) { alert('第 ' + (i + 1) + ' 行请填写兑付利息（纯本金兑付填 0）'); return; }
+                if (r.principal < 0 || r.interest < 0) { alert('第 ' + (i + 1) + ' 行兑付本金/兑付利息不能为负数'); return; }
+                if (r.principal > (prod.holdAmount || 0) + 0.000001) { alert('第 ' + (i + 1) + ' 行兑付本金不能大于当前持仓金额（' + _fmtPM(prod.holdAmount) + ' 元）'); return; }
+                totalP += r.principal;
+                totalI += r.interest;
+                items.push({
+                    productId: prod.id,
+                    productName: prod.name,
+                    innerCode: prod.hengtaiCode || '',
+                    externalCode: prod.externalCode || '',
+                    principal: r.principal,
+                    interest: r.interest,
+                    remark: r.remark || ''
+                });
+            }
+            totalP = Math.round(totalP * 1000000) / 1000000;
+            totalI = Math.round(totalI * 1000000) / 1000000;
+
+            // 3. 合计对账：所有明细行“兑付本金 + 兑付利息”合计须等于到账金额
+            var payable = Math.round((totalP + totalI) * 1000000) / 1000000;
+            if (Math.abs(arrA - payable) >= 0.000001) { alert('明细行本息合计（' + _fmtPM(payable) + ' 元）须等于到账金额（' + _fmtPM(arrA) + ' 元），请核对后修改'); return; }
             var traderRemark = document.getElementById('divTraderRemark').value;
-            if (payP < 0 || payI < 0) { alert('兑付本金/兑付利息不能为负数'); return; }
-            if (payI <= 0) { alert('兑付利息必填，请填写兑付利息'); return; }
-            if (payP > holdAmount + 0.000001) { alert('兑付本金不能大于当前持仓金额（' + _fmtPM(holdAmount) + ' 元）'); return; }
 
-            // 4. 系统校验：兑付本金 + 兑付利息 必须等于到账金额（不等则拦截）
-            var payable = Math.round((payP + payI) * 1000000) / 1000000;
-            if (Math.abs(arrA - payable) >= 0.000001) { alert('兑付本金 + 兑付利息（' + _fmtPM(payable) + ' 元）须等于到账金额（' + _fmtPM(arrA) + ' 元），请核对后修改'); return; }
-            var arrI = payI;
-
-            // 5. 回写：关联产品 + 兑付数据留痕
-            var modified = false;
-            var modifyRemark = ['关联产品：' + prod.name + '（持仓金额 ' + _fmtPM(holdAmount) + ' 元）'];
-            d.productId = prod.id;
-            d.productName = prod.name;
-            d.innerCode = prod.hengtaiCode || '';
-            d.externalCode = prod.externalCode || '';
-            d.divDate = newDate;
-            d.payPrincipal = payP;
-            d.payInterest = payI;
-            d.remark = newRemark;
+            // 4. 回写明细与合计；首行产品作为单据主产品便于列表展示
+            d.items = items;
+            d.productId = items[0].productId;
+            d.productName = items.length > 1 ? items[0].productName + ' 等 ' + items.length + ' 只子产品' : items[0].productName;
+            d.innerCode = items[0].innerCode;
+            d.externalCode = items[0].externalCode;
+            d.payPrincipal = totalP;
+            d.payInterest = totalI;
+            d.remark = items.map(function(it) { return it.remark; }).filter(Boolean).join('；');
             d.arrivalAmount = arrA;
             d.diffAmount = 0;
             d.diffRemark = '';
+            d.traderModified = true;
 
-            // 6. 持仓金额扣减 + 本息累计 + 留痕 + 退出判定（统一金额口径；入账利息=兑付利息）
-            var principalAmount = applyDividendHolding(prod, payP, arrI, d.id);
+            // 5. 持仓金额扣减 + 本息累计 + 额度释放（按行处理）
+            items.forEach(function(it) {
+                var prod = PRODUCTS.find(function(p) { return p.id === it.productId; });
+                if (!prod) return;
+                var principalAmount = applyDividendHolding(prod, it.principal, it.interest, d.id);
+                if (principalAmount > 0) releasePlanQuota(prod.id, principalAmount);
+            });
 
-            // 8. 状态流转 + 留痕 + 凭证/资金池 + 额度释放
+            // 6. 状态流转 + 留痕 + 凭证/资金池
             d.traderConfirmUser = role.label;
             d.traderConfirmTime = nowStr;
-            d.traderModified = modified;
-            d.traderRemark = traderRemark || (modified ? modifyRemark.join('，') : '确认无误');
+            d.traderRemark = traderRemark || '确认无误';
             d.status = '已完成';
-            d.history.push({ user: role.label, action: '交易员确认兑付', time: nowStr, remark: d.traderRemark + '；兑付本金 ' + _fmtPM(payP) + ' 元 + 兑付利息 ' + _fmtPM(payI) + ' 元 = 实际到账 ' + _fmtPM(arrA) + ' 元，对账一致' });
+            d.history.push({
+                user: role.label, action: '交易员确认兑付', time: nowStr,
+                remark: d.traderRemark + '；关联 ' + items.length + ' 只子产品，兑付本金合计 ' + _fmtPM(totalP) + ' 元 + 兑付利息合计 ' + _fmtPM(totalI) + ' 元 = 实际到账 ' + _fmtPM(arrA) + ' 元，对账一致'
+            });
 
             _finalizeDividendVoucher(d, role.label, nowStr);
-            if (principalAmount > 0) releasePlanQuota(prod.id, principalAmount);
             closeDetailModal();
             renderApprovalList();
             alert('确认成功，已进入待还款资金池，可在「投资管理-还款管理」发起还款。');

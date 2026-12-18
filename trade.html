@@ -260,19 +260,31 @@
             </div>
             <div class="modal-body">
                 <div class="form-group">
-                    <label>计划书文件</label>
-                    <div class="plan-file-row">
-                        <input type="file" id="planFileInput" accept=".pdf,.doc,.docx" style="display:none;" onchange="onPlanFileSelected(this)">
-                        <span id="planFileChipWrap">
-                            <label for="planFileInput" class="plan-file-placeholder" id="planFilePlaceholder">📎 选择文件</label>
-                        </span>
-                        <span class="plan-file-tip">支持 PDF / Word，上传后自动解析；解析结果可手动修改</span>
-                    </div>
-                </div>
-                <div class="plan-parse-result" id="planParseResult" style="display:none;"></div>
-                <div class="form-group">
                     <label>计划书名称 *</label>
                     <input type="text" id="planName" placeholder="请输入计划书名称">
+                </div>
+                <div class="form-group">
+                    <label>粘贴计划书文本解析</label>
+                    <textarea id="planParseText" rows="4" placeholder="粘贴计划书正文，按“字段：值”逐行识别，如：产品名称：xxx / 投资层级：优先A2、A3 / 预期投资规模：8300万"></textarea>
+                    <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+                        <button class="btn btn-ghost btn-sm" onclick="parsePlanText()">解析文本</button>
+                    </div>
+                    <div class="plan-parse-result" id="planParseResult" style="display:none;"></div>
+                </div>
+                <div class="form-group">
+                    <label>计划书信息 <span style="font-size:12px;color:var(--text-muted);font-weight:400;">（解析后自动带入，可手动修改）</span></label>
+                    <div class="grid-2">
+                        <div class="form-group"><label>投资主体</label><input type="text" id="pfInvestEntity" placeholder="选填"></div>
+                        <div class="form-group"><label>评级机构</label><input type="text" id="pfRatingAgency" placeholder="选填"></div>
+                        <div class="form-group"><label>交易场所</label><input type="text" id="pfTradeVenue" placeholder="选填"></div>
+                        <div class="form-group"><label>发行规模（万元）</label><input type="number" id="pfIssueScale" min="0" step="0.01" placeholder="选填"></div>
+                        <div class="form-group"><label>投资层级</label><input type="text" id="pfTrancheLevels" placeholder="如：优先A2、A3、A4、B级"></div>
+                        <div class="form-group"><label>预期投资规模（万元）</label><input type="number" id="pfExpectedAmount" min="0" step="0.01" placeholder="选填"></div>
+                        <div class="form-group"><label>预期收益率（%）</label><input type="number" id="pfExpectedYield" min="0" step="0.01" placeholder="选填"></div>
+                        <div class="form-group"><label>预计交易时间</label><input type="text" id="pfExpectedTradeTime" placeholder="如：2026年12月"></div>
+                        <div class="form-group"><label>预期投资期限</label><input type="text" id="pfExpectedTerm" placeholder="如：60个月"></div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;"><label>投资分析及建议</label><textarea id="pfInvestSuggestion" rows="3" placeholder="选填"></textarea></div>
                 </div>
                 <div class="form-group">
                     <label>关联对象 <span style="color:var(--danger);">*</span></label>
@@ -343,11 +355,20 @@
                     </div>
 
                     <div class="product-amount-total" id="productAmountTotal">总额度（自动汇总）：0.00</div>
-                    <div class="form-hint" id="planConcentrationInfo" style="display:none;margin-top:8px;"></div>
                 </div>
                 <div class="form-group">
                     <label>备注</label>
                     <textarea id="planRemark" rows="2" placeholder="请输入备注"></textarea>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>计划书附件</label>
+                    <div class="plan-file-row">
+                        <input type="file" id="planFileInput" accept=".pdf,.doc,.docx" style="display:none;" onchange="onPlanFileSelected(this)">
+                        <span id="planFileChipWrap">
+                            <label for="planFileInput" class="plan-file-placeholder" id="planFilePlaceholder">📎 选择文件</label>
+                        </span>
+                        <span class="plan-file-tip">支持 PDF / Word，仅作附件存档，不自动解析</span>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -906,8 +927,6 @@
             document.getElementById('productRowsContainer').innerHTML = '';
             var selectAll = document.getElementById('planTrancheSelectAll');
             if (selectAll) { selectAll.checked = false; selectAll.indeterminate = false; selectAll.disabled = true; }
-            document.getElementById('planConcentrationInfo').style.display = 'none';
-            document.getElementById('planConcentrationInfo').innerHTML = '';
             document.getElementById('productAmountTotal').textContent = '总额度（自动汇总）：0.00';
             hidePlanObjectDropdown();
             var parseEl = document.getElementById('planParseResult');
@@ -1161,15 +1180,6 @@
             var items = getSelectedPlanItems();
             var total = items.reduce(function(sum, item) { return sum + (Number(item.amount) || 0); }, 0);
             document.getElementById('productAmountTotal').textContent = '总额度（自动汇总）：' + total.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            var info = document.getElementById('planConcentrationInfo');
-            if (_planObjectMode === 'parent' && _planSelectedParentId) {
-                var stats = getParentStats(_planSelectedParentId);
-                info.innerHTML = '当前集中度：<b>' + (stats ? stats.concentrationText : '—') + '</b>　已选子档：<b>' + items.length + '</b> 个';
-                info.style.display = 'block';
-            } else {
-                info.innerHTML = '';
-                info.style.display = 'none';
-            }
         }
 
         function getFormProducts() {
@@ -1185,9 +1195,55 @@
             el.style.display = 'flex';
         }
 
-        function applyPlanParseFromName(fileName) {
+        // 从粘贴文本中读取预期投资规模（万元）；仅一个产品时直接带入额度
+        function parsePlanTextAmounts(rawText, products) {
+            var amounts = {};
+            var m = String(rawText || '').match(/预期投资规模[：:]\s*([0-9.]+)/);
+            var expected = m ? parseFloat(m[1]) : NaN;
+            if (!isNaN(expected) && products && products.length === 1) {
+                amounts[products[0].id] = expected * 10000;
+            }
+            return amounts;
+        }
+
+        // 粘贴文本解析：按“字段：值”逐行提取计划书信息，并匹配关联对象与子档
+        function parsePlanText() {
+            var raw = document.getElementById('planParseText').value || '';
+            if (!raw.trim()) { showPlanParseResult('请先粘贴计划书文本后再解析。', 'warn'); return; }
+            var fields = {};
+            var lines = raw.split(/\r?\n/);
+            if (lines.filter(function(l) { return /[：:]/.test(l); }).length <= 1) {
+                lines = raw.split(/\s*[；;]\s*|\s+\/\s+/);
+            }
+            lines.forEach(function(line) {
+                var m = line.match(/^\s*([^：:]{2,12})[：:]\s*(.+?)\s*$/);
+                if (m) fields[m[1].trim()] = m[2].trim();
+            });
+            var numVal = function(v) {
+                var n = parseFloat(String(v || '').replace(/[^0-9.]/g, ''));
+                return isNaN(n) ? '' : n;
+            };
+            var setVal = function(id, v) {
+                var el = document.getElementById(id);
+                if (el) el.value = (v === undefined || v === null) ? '' : v;
+            };
+            setVal('pfInvestEntity', fields['投资主体'] || '');
+            setVal('pfRatingAgency', fields['评级机构'] || '');
+            setVal('pfTradeVenue', fields['交易场所'] || '');
+            setVal('pfIssueScale', numVal(fields['发行规模']));
+            setVal('pfTrancheLevels', fields['投资层级'] || '');
+            setVal('pfExpectedAmount', numVal(fields['预期投资规模']));
+            setVal('pfExpectedYield', numVal(fields['预期收益率']));
+            setVal('pfExpectedTradeTime', fields['预计交易时间'] || '');
+            setVal('pfExpectedTerm', fields['预期投资期限'] || '');
+            setVal('pfInvestSuggestion', fields['投资分析及建议'] || '');
+            applyPlanParseFromName(raw);
+        }
+
+        // 按粘贴的计划书文本匹配产品/子档，并预填额度；结果可手动修改
+        function applyPlanParseFromName(rawText) {
             clearPlanObjectSelection(false);
-            var text = String(fileName || '').replace(/\.[^.]+$/, '').toLowerCase();
+            var text = String(rawText || '').toLowerCase();
             var parentItems = getPlanVisibleParentItems();
             var simpleProducts = getPlanVisibleSimpleProducts();
             var matchedParents = parentItems.filter(function(item) {
@@ -1219,8 +1275,7 @@
                 });
                 var selectedChildren = matchedChildren.length > 0 ? matchedChildren : item.children;
                 var checkedIds = selectedChildren.map(function(c) { return c.id; });
-                var amounts = {};
-                selectedChildren.forEach(function(c, idx) { amounts[c.id] = idx === 0 ? 3000000 : (idx === 1 ? 2000000 : 1000000); });
+                var amounts = parsePlanTextAmounts(rawText, selectedChildren);
                 selectPlanObject('parent', item.parent.id);
                 renderPlanTranches(item.parent.id, {
                     checkedIds: checkedIds,
@@ -1231,23 +1286,25 @@
                     holdPeriod: '6个月'
                 });
                 calcProductAmountTotal();
-                showPlanParseResult('已解析计划书：匹配到母产品「' + item.parent.name + '」，已勾选 ' + selectedChildren.length + ' 个子档并填入示例额度，下方可手动修改。');
+                var amountTip = Object.keys(amounts).length ? '并按解析的预期投资规模预填额度' : '，额度请在子档明细中填写';
+                showPlanParseResult('已解析计划书：匹配到母产品「' + item.parent.name + '」，已勾选 ' + selectedChildren.length + ' 个子档' + amountTip + '，下方可手动修改。');
                 return;
             }
 
             if (matchedProducts.length > 0) {
                 var product = matchedProducts[0];
                 selectPlanObject('product', product.id);
+                var expectedAmounts = parsePlanTextAmounts(rawText, [product]);
                 var row = document.getElementById('productRow-' + productRowCount);
                 if (row) {
-                    row.querySelector('.product-amount-input').value = '3000000';
+                    if (expectedAmounts[product.id]) row.querySelector('.product-amount-input').value = expectedAmounts[product.id];
                     row.querySelector('.product-direction').value = '申购';
                     row.querySelector('.product-operation').value = '开放式';
                     row.querySelector('.product-invest-mode').value = '直销';
                     row.querySelector('.product-hold-period').value = '6个月';
                 }
                 calcProductAmountTotal();
-                showPlanParseResult('已解析计划书：匹配到产品「' + (product.shortName || product.name) + '」，已填入示例额度，下方可手动修改。');
+                showPlanParseResult('已解析计划书：匹配到产品「' + (product.shortName || product.name) + '」，已带入计划书信息，额度可在明细中修改。');
                 return;
             }
 
@@ -1286,20 +1343,12 @@
             }
         }
 
-        // 计划书文件：上传后显示文件标签，并模拟解析填入字段；解析结果可手动修改
+        // 计划书附件：仅显示文件标签并存档，不自动解析
         function onPlanFileSelected(input) {
             var wrap = document.getElementById('planFileChipWrap');
             if (input.files && input.files[0]) {
                 var fileName = input.files[0].name;
                 wrap.innerHTML = '<span class="plan-file-chip"><span>📄</span><span class="chip-name" title="' + fileName + '">' + fileName + '</span><span class="chip-clear" onclick="removePlanFile()">✕</span></span>';
-                document.getElementById('planName').value = fileName.replace(/\.[^.]+$/, '');
-                if (_planObjectMode !== '' && getSelectedPlanItems().length > 0) {
-                    if (!confirm('上传计划书将按解析结果覆盖当前关联对象和产品明细，是否继续？')) {
-                        showPlanParseResult('已保留当前填写，未应用解析结果。', 'warn');
-                        return;
-                    }
-                }
-                applyPlanParseFromName(fileName);
             }
         }
 
@@ -1315,6 +1364,11 @@
             removePlanFile();
             document.getElementById('planName').value = '2026年演示-投资计划';
             document.getElementById('planRemark').value = '';
+            document.getElementById('planParseText').value = '';
+            ['pfInvestEntity', 'pfRatingAgency', 'pfTradeVenue', 'pfIssueScale', 'pfTrancheLevels', 'pfExpectedAmount', 'pfExpectedYield', 'pfExpectedTradeTime', 'pfExpectedTerm', 'pfInvestSuggestion'].forEach(function(id) {
+                var el = document.getElementById(id);
+                if (el) el.value = '';
+            });
             document.getElementById('planFormModal').style.display = 'block';
         }
 
@@ -1381,6 +1435,16 @@
                 createTime: now,
                 submitTime: now,
                 file: fileChip ? fileChip.textContent : '',
+                investEntity: document.getElementById('pfInvestEntity').value.trim(),
+                ratingAgency: document.getElementById('pfRatingAgency').value.trim(),
+                tradeVenue: document.getElementById('pfTradeVenue').value.trim(),
+                issueScale: document.getElementById('pfIssueScale').value,
+                trancheLevels: document.getElementById('pfTrancheLevels').value.trim(),
+                expectedInvestAmount: document.getElementById('pfExpectedAmount').value,
+                expectedYield: document.getElementById('pfExpectedYield').value,
+                expectedTradeTime: document.getElementById('pfExpectedTradeTime').value.trim(),
+                expectedInvestTerm: document.getElementById('pfExpectedTerm').value.trim(),
+                investSuggestion: document.getElementById('pfInvestSuggestion').value.trim(),
                 products: productIds,
                 productDetails: formProducts,
                 remark: document.getElementById('planRemark').value
@@ -1497,6 +1561,18 @@
             html += _pvInfo('投资组', plan.group);
             html += _pvInfo('投资经理', plan.creator);
             html += _pvInfo('交易员', plan.trader);
+            html += _pvInfo('投资主体', plan.investEntity);
+            html += _pvInfo('评级机构', plan.ratingAgency);
+            html += _pvInfo('交易场所', plan.tradeVenue);
+            html += _pvInfo('发行规模', plan.issueScale ? plan.issueScale + ' 万元' : '-');
+            html += _pvInfo('投资层级', plan.trancheLevels);
+            html += _pvInfo('预期投资规模', plan.expectedInvestAmount ? plan.expectedInvestAmount + ' 万元' : '-');
+            html += _pvInfo('预期收益率', plan.expectedYield ? plan.expectedYield + '%' : '-');
+            html += _pvInfo('预计交易时间', plan.expectedTradeTime);
+            html += _pvInfo('预期投资期限', plan.expectedInvestTerm);
+            if (plan.investSuggestion) {
+                html += '<div class="detail-info-item" style="grid-column:1/-1;"><div class="info-label">投资分析及建议</div><div class="info-value">' + plan.investSuggestion + '</div></div>';
+            }
             html += _pvInfo('总额度（自动汇总）', formatMoneyFull(plan.totalAmount) + ' 元');
             html += _pvInfo('提交时间', plan.submitTime || plan.createTime);
             var fileVal = plan.file

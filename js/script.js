@@ -198,6 +198,16 @@ function getProductDisplayName(product) {
     return parent.name + ' / ' + (product.trancheLevel || product.shortName || '-') + ' / ' + (product.hengtaiCode || '-');
 }
 
+// 兑息兑付明细：优先取多行明细，兼容历史单产品记录
+function getDividendItems(d) {
+    if (!d) return [];
+    if (Array.isArray(d.items) && d.items.length) return d.items;
+    if (d.productId) {
+        return [{ productId: d.productId, productName: d.productName || '', principal: d.payPrincipal || 0, interest: d.payInterest || 0, remark: '' }];
+    }
+    return [];
+}
+
 // 单据提交时记录产品当前存续总份额、我方持有份额和当前集中度
 function getParentSubmitData(product) {
     if (!product || !product.parentId) return null;

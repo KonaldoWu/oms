@@ -248,6 +248,12 @@
                 }
             }
             rows.push(
+                [{ l: '投资主体', v: plan.investEntity || '-' }, { l: '评级机构', v: plan.ratingAgency || '-' }, { l: '交易场所', v: plan.tradeVenue || '-' }],
+                [{ l: '发行规模', v: plan.issueScale ? plan.issueScale + ' 万元' : '-' }, { l: '投资层级', v: plan.trancheLevels || '-' }, { l: '预期投资规模', v: plan.expectedInvestAmount ? plan.expectedInvestAmount + ' 万元' : '-' }],
+                [{ l: '预期收益率', v: plan.expectedYield ? plan.expectedYield + '%' : '-' }, { l: '预计交易时间', v: plan.expectedTradeTime || '-' }, { l: '预期投资期限', v: plan.expectedInvestTerm || '-' }]
+            );
+            if (plan.investSuggestion) rows.push([{ l: '投资分析及建议', v: plan.investSuggestion }]);
+            rows.push(
                 [{ l: '交易员', v: plan.trader || '-' }, { l: '投资经理', v: plan.creator || '-' }, { l: '创建人', v: plan.creator || '-' }],
                 [{ l: '创建时间', v: plan.createTime || '-' }, { l: '提交时间', v: plan.submitTime || '-' }, { l: '备注', v: plan.remark || '-' }]
             );
