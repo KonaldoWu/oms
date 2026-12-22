@@ -218,8 +218,7 @@
                 html = businessTable(['计划书编号', '计划书名称', '涉及子产品', '投资方向', '总额度', '状态', '提交时间', '操作'], plans.map(function(plan) {
                     var details = (plan.productDetails || []).filter(function(d) { return childIds.indexOf(d.id) >= 0; });
                     var levels = details.map(function(d) { var p = PRODUCTS.find(function(x) { return x.id === d.id; }); return p ? p.trancheLevel : d.id; }).join('、');
-                    var directions = details.map(function(d) { return d.direction; }).filter(Boolean).filter(function(v, i, arr) { return arr.indexOf(v) === i; }).join('/');
-                    return '<tr><td class="text-mono">' + esc(plan.id) + '</td><td>' + esc(plan.name) + '</td><td>' + esc(levels) + '</td><td>' + esc(directions) + '</td><td class="text-mono">' + esc(money(plan.totalAmount)) + '</td><td>' + statusBadge(plan.status) + '</td><td>' + esc(plan.submitTime || plan.createTime) + '</td><td><a class="btn btn-info btn-sm" href="trade.html?planId=' + plan.id + '">查看</a></td></tr>';
+                    return '<tr><td class="text-mono">' + esc(plan.id) + '</td><td>' + esc(plan.name) + '</td><td>' + esc(levels) + '</td><td>' + esc(plan.direction || '-') + '</td><td class="text-mono">' + esc(money(plan.totalAmount)) + '</td><td>' + statusBadge(plan.status) + '</td><td>' + esc(plan.submitTime || plan.createTime) + '</td><td><a class="btn btn-info btn-sm" href="trade.html?planId=' + plan.id + '">查看</a></td></tr>';
                 }));
             } else if (currentBusinessTab === 'trades') {
                 var trades = TRADES.filter(function(t) { return childIds.indexOf(t.productId) >= 0; });

@@ -41,6 +41,7 @@ if (!document.getElementById('approval-detail-style')) {
 var AD_TYPE_CONFIG = {
     '投资计划书审批': { key: 'plan', icon: '📋', iconClass: 'icon-plan', label: '计划书审批' },
     '产品入池审批': { key: 'product', icon: '📦', iconClass: 'icon-product', label: '产品入池' },
+    '对手方入池审批': { key: 'counterparty', icon: 'CP', iconClass: 'icon-counterparty', label: '对手方入池' },
     '交易审批': { key: 'trade', icon: '💱', iconClass: 'icon-trade', label: '交易审批' },
     '兑息兑付确认': { key: 'dividend', icon: '💵', iconClass: 'icon-finance', label: '兑息兑付' }
 };
@@ -48,6 +49,7 @@ var AD_TYPE_CONFIG = {
 var AD_OBJECT_LINK_MAP = {
     '投资计划书审批': 'trade.html',
     '产品入池审批': 'product.html',
+    '对手方入池审批': 'counterparty.html',
     '交易审批': 'trade.html',
     '兑息兑付确认': 'finance.html'
 };
@@ -55,6 +57,7 @@ var AD_OBJECT_LINK_MAP = {
 var AD_APPROVAL_TYPE_PERM = {
     '投资计划书审批': 'approvePlan',
     '产品入池审批': 'approveProduct',
+    '对手方入池审批': 'approveCounterparty',
     '交易审批': 'approvePlan'
 };
 
@@ -178,6 +181,7 @@ function _adRenderApprovalDetail(a) {
             body += '<div class="detail-section-title">计划书申请信息</div>';
             body += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">';
             body += '<div class="detail-info-item"><div class="info-label">总额度</div><div class="info-value">' + _adFmtPM(plan.totalAmount) + ' 元</div></div>';
+            body += '<div class="detail-info-item"><div class="info-label">投资方向</div><div class="info-value">' + (plan.direction || '—') + '</div></div>';
             if (singlePlanProduct) {
                 body += '<div class="detail-info-item"><div class="info-label">产品结构</div><div class="info-value">单产品（无优先级分档）</div></div>';
                 body += '<div class="detail-info-item"><div class="info-label">产品初始发行规模</div><div class="info-value">' + _adFmtPM(singlePlanProduct.initialIssueSize) + ' 元</div></div>';
@@ -192,8 +196,19 @@ function _adRenderApprovalDetail(a) {
                 var productName = getProductDisplayName(product) || (product ? (product.shortName || product.name) : d.id);
                 var detailAmount = d.amount !== undefined && d.amount !== null && d.amount !== '' ? d.amount : (planDetails.length === 1 ? plan.totalAmount : null);
                 var detailAmountText = detailAmount !== undefined && detailAmount !== null && detailAmount !== '' ? _adFmtPM(detailAmount) + ' 元' : '—';
-                body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">子档：' + productName + '</div><div class="info-value">计划额度：' + detailAmountText + '　｜　方向：' + (d.direction || '—') + '</div></div>';
+                body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">子档：' + productName + '</div><div class="info-value">计划额度：' + detailAmountText + '</div></div>';
             });
+            body += '</div>';
+        }
+    } else if (a.type === '对手方入池审批') {
+        var counterparty = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === a.object; });
+        if (counterparty) {
+            body += '<div class="detail-section-title">对手方入池申请</div>';
+            body += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">';
+            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">对手方名称</div><div class="info-value">' + counterparty.name + '</div></div>';
+            body += '<div class="detail-info-item"><div class="info-label">入池类型</div><div class="info-value">' + counterparty.poolType + '</div></div>';
+            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">入池理由</div><div class="info-value">' + (counterparty.reason || '-') + '</div></div>';
+            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">附件</div><div class="info-value">' + (counterparty.attachment ? '📄 ' + counterparty.attachment : '-') + '</div></div>';
             body += '</div>';
         }
     } else if (a.type === '交易审批') {
@@ -226,7 +241,7 @@ function _adRenderApprovalDetail(a) {
     body += '</div>';
 
     var typePermKey = AD_APPROVAL_TYPE_PERM[a.type];
-    var canApproveThisType = typePermKey ? hasPermission(typePermKey) : false;
+    var canApproveThisType = a.type === '对手方入池审批' ? canApproveCounterpartyApproval(a) : (typePermKey ? hasPermission(typePermKey) : false);
     var isReadOnlyRole = _adIsReadOnly();
     if (a.status === '审批中' && canApproveThisType && !isReadOnlyRole) {
         body += '<div class="detail-section-title">审批意见</div>';
@@ -714,6 +729,7 @@ function approveAdItem(id) {
         }
     }
     if (a.steps.every(function(s) { return s.status === '已完成'; })) a.status = '已通过';
+    syncCounterpartyApproval(a);
     alert('审批已通过');
     closeAdDetailModal();
     _adSafeRenderList();
@@ -772,6 +788,7 @@ function confirmAdReject() {
         var trade = TRADES.find(function(t) { return t.id === a.object; });
         if (trade) trade.status = '已驳回';
     }
+    syncCounterpartyApproval(a);
     alert('已驳回');
     closeAdRejectModal();
     closeAdDetailModal();
@@ -789,6 +806,7 @@ function withdrawAdApproval(id) {
         var trade = TRADES.find(function(t) { return t.id === a.object; });
         if (trade) trade.status = '已撤回';
     }
+    syncCounterpartyApproval(a);
     alert('已撤回');
     closeAdDetailModal();
     _adSafeRenderList();
@@ -814,6 +832,7 @@ function confirmAdTerminate() {
         var trade = TRADES.find(function(t) { return t.id === a.object; });
         if (trade) trade.status = '已终止';
     }
+    syncCounterpartyApproval(a);
     alert('已终止');
     closeAdTerminateModal();
     closeAdDetailModal();

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>对手方管理</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .cp-name { max-width: 280px; font-weight: 500; }
+        .cp-reason { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+        .type-badge { display: inline-block; min-width: 42px; padding: 2px 8px; border-radius: 4px; background: var(--info-bg); color: var(--primary); text-align: center; font-size: var(--font-size-xs); font-weight: 600; }
+        .form-hint { margin-top: 6px; font-size: var(--font-size-xs); color: var(--text-muted); }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin-bottom: 18px; }
+        .detail-item.full { grid-column: 1 / -1; }
+        .detail-label { margin-bottom: 4px; font-size: var(--font-size-xs); color: var(--text-muted); }
+        .detail-value { font-size: var(--font-size-sm); color: var(--text-primary); line-height: 1.7; word-break: break-all; }
+        .detail-section-title { margin: 16px 0 12px; padding-bottom: 7px; border-bottom: 1px solid var(--border); font-size: var(--font-size-sm); font-weight: 600; }
+        .step-bar { display: flex; align-items: flex-start; margin: 12px 0 20px; }
+        .step-node { position: relative; flex: 1; min-width: 90px; text-align: center; }
+        .step-node::before { content: ''; position: absolute; top: 7px; left: -50%; right: 50%; height: 2px; background: var(--border); }
+        .step-node:first-child::before { display: none; }
+        .step-node.done::before { background: var(--success); }
+        .step-dot { position: relative; z-index: 1; width: 14px; height: 14px; margin: 0 auto; border-radius: 50%; background: var(--border); }
+        .step-node.done .step-dot { background: var(--success); }
+        .step-node.current .step-dot { background: var(--primary); box-shadow: 0 0 0 4px rgba(59,101,255,.14); }
+        .step-node.rejected .step-dot { background: var(--danger); }
+        .step-title { margin-top: 7px; font-size: var(--font-size-xs); color: var(--text-secondary); }
+        .step-node.current .step-title { color: var(--primary); font-weight: 600; }
+        .step-meta { margin-top: 3px; font-size: 11px; color: var(--text-muted); }
+        .opinion-input { width: 100%; min-height: 70px; resize: vertical; }
+        .optional-tag { margin-left: 4px; font-size: var(--font-size-xs); color: var(--text-muted); font-weight: 400; }
+        .attachment-row { display: flex; align-items: center; gap: 8px; }
+        @media (max-width: 760px) { .detail-grid { grid-template-columns: 1fr; } .detail-item.full { grid-column: auto; } }
+    </style>
+</head>
+<body>
+<div class="app-layout">
+    <nav class="sidebar"></nav>
+    <div class="main-area">
+        <div class="topbar"></div>
+        <div class="content">
+            <div class="page-header">
+                <div class="page-header-left">
+                    <span class="page-title">对手方管理</span>
+                    <span class="page-subtitle">交易员发起入池申请，投资经理、部门风控、部门经理依次审批，末节点通过后自动入池</span>
+                </div>
+                <button class="btn btn-primary" id="btnNewCounterparty" onclick="openCounterpartyForm()">＋ 新建入池申请</button>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="search-bar">
+                        <select class="search-input" id="statusFilter" style="flex:0 0 130px;" onchange="renderCounterparties()">
+                            <option value="">全部状态</option>
+                            <option value="草稿">草稿</option>
+                            <option value="审批中">审批中</option>
+                            <option value="已入池">已入池</option>
+                            <option value="待入池">待入池</option>
+                            <option value="已驳回">已驳回</option>
+                            <option value="已撤回">已撤回</option>
+                            <option value="已终止">已终止</option>
+                            <option value="禁用">禁用</option>
+                        </select>
+                        <input type="text" class="search-input" id="keywordFilter" placeholder="搜索编号、对手方名称、入池类型或入池理由" onkeyup="if(event.key==='Enter')renderCounterparties()">
+                        <button class="btn btn-primary btn-sm" onclick="renderCounterparties()">搜索</button>
+                        <button class="btn btn-ghost btn-sm" onclick="resetFilters()">重置</button>
+                    </div>
+                </div>
+                <div class="card-body-p0">
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead><tr><th>编号</th><th>对手方名称</th><th>入池类型</th><th>入池理由</th><th>状态</th><th>当前节点</th><th>发起人</th><th>申请 / 入池时间</th><th>操作</th></tr></thead>
+                            <tbody id="counterpartyTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="counterpartyFormModal">
+    <div class="modal-content" style="width:640px;">
+        <div class="modal-header">
+            <h3 id="cpFormTitle">新建对手方入池申请</h3>
+            <button class="btn btn-ghost btn-sm" onclick="closeCounterpartyForm()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>对手方名称 <span style="color:var(--danger);">*</span></label>
+                <input type="text" id="cpName" placeholder="请输入对手方完整名称">
+            </div>
+            <div class="form-group">
+                <label>入池类型 <span style="color:var(--danger);">*</span></label>
+                <select id="cpPoolType">
+                    <option value="AAA">AAA</option>
+                    <option value="AA+">AA+</option>
+                    <option value="AA">AA</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>入池理由 <span class="optional-tag">选填</span></label>
+                <textarea id="cpReason" rows="4" placeholder="请说明拟开展业务及申请入池原因"></textarea>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label>附件 <span class="optional-tag">选填</span></label>
+                <div class="attachment-row">
+                    <input type="file" id="cpAttachment" onchange="onCounterpartyAttachmentChange(this)">
+                    <button type="button" class="btn btn-ghost btn-sm" id="cpAttachmentRemove" onclick="removeCounterpartyAttachment()" style="display:none;">移除</button>
+                </div>
+                <div class="form-hint" id="cpAttachmentHint">支持 pdf、doc、docx、xls、xlsx、jpg、jpeg、png 格式，单个文件不超过 20MB。</div>
+                <div class="form-hint">保存草稿仅校验对手方名称；提交审批需填写对手方名称和入池类型，入池理由及附件选填。</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost" onclick="closeCounterpartyForm()">取消</button>
+            <button class="btn btn-ghost" onclick="saveCounterpartyDraft()">保存草稿</button>
+            <button class="btn btn-primary" onclick="submitCounterparty()">提交审批</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="counterpartyDetailModal">
+    <div class="modal-content" style="width:760px;">
+        <div class="modal-header">
+            <h3 id="cpDetailTitle">对手方详情</h3>
+            <button class="btn btn-ghost btn-sm" onclick="closeCounterpartyDetail()">✕</button>
+        </div>
+        <div class="modal-body" id="cpDetailBody"></div>
+        <div class="modal-footer" id="cpDetailFooter"></div>
+    </div>
+</div>
+
+<script src="js/script.js?v=20261221"></script>
+<script>
+    initLayout('counterparty.html', '对手方管理');
+    initNotification();
+
+    var currentDetailId = '';
+    var editingDraftId = '';
+    var currentAttachmentName = '';
+    var ATTACHMENT_MAX_SIZE = 20 * 1024 * 1024;
+    var ATTACHMENT_EXTS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'];
+    var canSubmit = hasPermission('submitCounterparty') && !isReadOnly();
+    document.getElementById('btnNewCounterparty').style.display = canSubmit ? '' : 'none';
+
+    function esc(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
+            return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c];
+        });
+    }
+    function nowText() { return new Date().toISOString().slice(0, 16).replace('T', ' '); }
+
+    function getLatestCounterpartyApproval(appId) {
+        for (var i = APPROVALS.length - 1; i >= 0; i--) {
+            if (APPROVALS[i].type === '对手方入池审批' && APPROVALS[i].object === appId) return APPROVALS[i];
+        }
+        return null;
+    }
+
+    function generateCounterpartyId() {
+        var now = nowText();
+        var id;
+        do {
+            id = 'CPA' + now.slice(0, 10).replace(/-/g, '') + String(Math.floor(Math.random() * 900) + 100);
+        } while (COUNTERPARTY_APPLICATIONS.some(function(app) { return app.id === id; }));
+        return id;
+    }
+
+    function hasDuplicateCounterparty(name, excludeId) {
+        var duplicatePool = COUNTERPARTIES.some(function(cp) { return cp.name === name && cp.status !== '禁用'; });
+        var duplicatePending = COUNTERPARTY_APPLICATIONS.some(function(app) {
+            return app.id !== excludeId && app.name === name && app.status === '审批中';
+        });
+        return duplicatePool || duplicatePending;
+    }
+
+    function createCounterpartyApproval(app, now) {
+        var baseId = 'APR' + app.id.slice(3);
+        var approvalId = baseId;
+        var round = 1;
+        while (APPROVALS.some(function(a) { return a.id === approvalId; })) {
+            round++;
+            approvalId = baseId + '-R' + round;
+        }
+        APPROVALS.push({
+            id:approvalId, type:'对手方入池审批', object:app.id, objectName:app.name, applicant:app.applicant, applyTime:now, status:'审批中',
+            steps:[
+                { title:'交易员发起', user:app.applicant, time:now, status:'已完成' },
+                { title:'投资经理审批', user:'张明', time:'', status:'当前' },
+                { title:'部门风控审批', user:'刘伟', time:'', status:'待处理' },
+                { title:'部门经理审批', user:'孙磊', time:'', status:'待处理' }
+            ]
+        });
+    }
+
+    function getCounterpartyRows() {
+        var rows = COUNTERPARTIES.map(function(cp) {
+            return { id:cp.id, name:cp.name, poolType:cp.poolType || '-', reason:cp.reason || '-', status:cp.status === '在池' ? '已入池' : cp.status,
+                currentStep:cp.status === '在池' ? '已完成' : '-', applicant:cp.poolUser || '-', time:cp.poolTime || '-', source:'pool', raw:cp };
+        });
+        COUNTERPARTY_APPLICATIONS.forEach(function(app) {
+            if (app.status === '已入池' && app.poolId) return;
+            rows.push({ id:app.id, name:app.name, poolType:app.poolType, reason:app.reason || '-', status:app.status,
+                currentStep:app.currentStep || '-', applicant:app.applicant, time:app.applyTime, source:'application', raw:app });
+        });
+        return rows.sort(function(a, b) { return String(b.time).localeCompare(String(a.time)); });
+    }
+
+    function resetFilters() {
+        document.getElementById('statusFilter').value = '';
+        document.getElementById('keywordFilter').value = '';
+        renderCounterparties();
+    }
+
+    function renderCounterparties() {
+        var rows = getCounterpartyRows();
+        var status = document.getElementById('statusFilter').value;
+        var keyword = document.getElementById('keywordFilter').value.trim().toLowerCase();
+        var filtered = rows.filter(function(row) {
+            if (status && row.status !== status) return false;
+            return !keyword || (row.id + row.name + row.poolType + row.reason).toLowerCase().indexOf(keyword) >= 0;
+        });
+        var tbody = document.getElementById('counterpartyTableBody');
+        if (!filtered.length) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:36px;">暂无对手方记录</td></tr>';
+            return;
+        }
+        tbody.innerHTML = filtered.map(function(row) {
+            var action = '<button class="btn btn-info btn-sm" onclick="openCounterpartyDetail(\'' + row.id + '\')">详情</button>';
+            var approval = getLatestCounterpartyApproval(row.id);
+            if (approval && canApproveCounterpartyApproval(approval)) action += ' <button class="btn btn-primary btn-sm" onclick="openCounterpartyDetail(\'' + row.id + '\')">处理</button>';
+            if (row.source === 'application' && canSubmit) {
+                if (row.status === '草稿') {
+                    action += ' <button class="btn btn-ghost btn-sm" onclick="openCounterpartyForm(\'' + row.id + '\')">编辑</button>';
+                    action += ' <button class="btn btn-danger btn-sm" onclick="deleteCounterpartyDraft(\'' + row.id + '\')">删除</button>';
+                    action += ' <button class="btn btn-primary btn-sm" onclick="resubmitCounterparty(\'' + row.id + '\')">提交审批</button>';
+                } else if (row.status === '已驳回' || row.status === '已撤回') {
+                    action += ' <button class="btn btn-ghost btn-sm" onclick="moveCounterpartyToDraft(\'' + row.id + '\')">退回草稿</button>';
+                    action += ' <button class="btn btn-primary btn-sm" onclick="resubmitCounterparty(\'' + row.id + '\')">重新提交</button>';
+                }
+            }
+            return '<tr><td class="text-mono">' + esc(row.id) + '</td><td class="cp-name">' + esc(row.name) + '</td>' +
+                '<td><span class="type-badge">' + esc(row.poolType) + '</span></td><td class="cp-reason" title="' + esc(row.reason) + '">' + esc(row.reason) + '</td>' +
+                '<td><span class="status-badge ' + getStatusClass(row.status) + '">' + esc(row.status) + '</span></td><td>' + esc(row.currentStep) + '</td>' +
+                '<td>' + esc(row.applicant) + '</td><td class="text-mono" style="font-size:var(--font-size-xs);">' + esc(row.time) + '</td><td style="white-space:nowrap;">' + action + '</td></tr>';
+        }).join('');
+    }
+
+    function openCounterpartyForm(appId) {
+        editingDraftId = '';
+        var draft = null;
+        if (appId) {
+            draft = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === appId && item.status === '草稿'; });
+            if (draft) editingDraftId = draft.id;
+        }
+        document.getElementById('cpFormTitle').textContent = editingDraftId ? '编辑对手方入池申请草稿' : '新建对手方入池申请';
+        if (draft) {
+            document.getElementById('cpName').value = draft.name || '';
+            document.getElementById('cpPoolType').value = draft.poolType || 'AA';
+            document.getElementById('cpReason').value = draft.reason || '';
+            currentAttachmentName = draft.attachment || '';
+        } else {
+            document.getElementById('cpName').value = '华鑫信托-信益嘉8号集合资金信托计划';
+            document.getElementById('cpPoolType').value = 'AA';
+            document.getElementById('cpReason').value = '拟用于后续信托计划投资交易，申请纳入交易对手方池。';
+            currentAttachmentName = '';
+        }
+        document.getElementById('cpAttachment').value = '';
+        syncCounterpartyAttachmentUI();
+        document.getElementById('counterpartyDetailModal').style.display = 'none';
+        document.getElementById('counterpartyFormModal').style.display = 'block';
+    }
+
+    function syncCounterpartyAttachmentUI() {
+        var removeBtn = document.getElementById('cpAttachmentRemove');
+        var hint = document.getElementById('cpAttachmentHint');
+        if (currentAttachmentName) {
+            hint.textContent = '已选择附件：' + currentAttachmentName + '（重新选择可替换）';
+            removeBtn.style.display = '';
+        } else {
+            hint.textContent = '支持 pdf、doc、docx、xls、xlsx、jpg、jpeg、png 格式，单个文件不超过 20MB。';
+            removeBtn.style.display = 'none';
+        }
+    }
+    function onCounterpartyAttachmentChange(input) {
+        var file = input.files && input.files[0];
+        if (!file) return;
+        var ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (ATTACHMENT_EXTS.indexOf(ext) < 0) {
+            alert('附件仅支持 pdf、doc、docx、xls、xlsx、jpg、jpeg、png 格式');
+            input.value = '';
+            return;
+        }
+        if (file.size > ATTACHMENT_MAX_SIZE) {
+            alert('附件大小不能超过 20MB');
+            input.value = '';
+            return;
+        }
+        currentAttachmentName = file.name;
+        syncCounterpartyAttachmentUI();
+    }
+    function removeCounterpartyAttachment() {
+        currentAttachmentName = '';
+        document.getElementById('cpAttachment').value = '';
+        syncCounterpartyAttachmentUI();
+    }
+    function closeCounterpartyForm() {
+        editingDraftId = '';
+        document.getElementById('counterpartyFormModal').style.display = 'none';
+    }
+
+    function saveCounterpartyDraft() {
+        var name = document.getElementById('cpName').value.trim();
+        var poolType = document.getElementById('cpPoolType').value;
+        var reason = document.getElementById('cpReason').value.trim();
+        if (!name) { alert('请输入对手方名称'); return; }
+        var now = nowText();
+        if (editingDraftId) {
+            var draft = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === editingDraftId; });
+            if (!draft) return;
+            draft.name = name;
+            draft.poolType = poolType;
+            draft.reason = reason;
+            draft.attachment = currentAttachmentName;
+            draft.updateTime = now;
+        } else {
+            var applicant = getCurrentRoleKey() === 'trader' ? getCurrentRole().label : '李华';
+            COUNTERPARTY_APPLICATIONS.push({
+                id: generateCounterpartyId(), name: name, poolType: poolType, reason: reason, attachment: currentAttachmentName,
+                status: '草稿', currentStep: '草稿', applicant: applicant, applyTime: now, updateTime: now, poolId: '', poolTime: ''
+            });
+        }
+        closeCounterpartyForm();
+        renderCounterparties();
+    }
+
+    function submitCounterparty() {
+        var name = document.getElementById('cpName').value.trim();
+        var poolType = document.getElementById('cpPoolType').value;
+        var reason = document.getElementById('cpReason').value.trim();
+        if (!name) { alert('请输入对手方名称'); return; }
+        if (!poolType) { alert('请选择入池类型'); return; }
+        var app = editingDraftId ? COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === editingDraftId; }) : null;
+        if (hasDuplicateCounterparty(name, app ? app.id : '')) { alert('该对手方已存在有效入池记录或审批中的申请，请勿重复提交'); return; }
+
+        var now = nowText();
+        if (!app) {
+            var applicant = getCurrentRoleKey() === 'trader' ? getCurrentRole().label : '李华';
+            app = { id: generateCounterpartyId(), name: name, poolType: poolType, reason: reason, attachment: currentAttachmentName, status: '草稿', currentStep: '草稿', applicant: applicant, applyTime: now, updateTime: now, poolId: '', poolTime: '' };
+            COUNTERPARTY_APPLICATIONS.push(app);
+        }
+        app.name = name;
+        app.poolType = poolType;
+        app.reason = reason;
+        app.attachment = currentAttachmentName;
+        app.status = '审批中';
+        app.currentStep = '投资经理审批';
+        app.submitTime = now;
+        app.updateTime = now;
+        createCounterpartyApproval(app, now);
+        closeCounterpartyForm();
+        renderCounterparties();
+        openCounterpartyDetail(app.id);
+    }
+
+    function resubmitCounterparty(appId) {
+        var app = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === appId; });
+        if (!app) return;
+        if (app.status !== '草稿' && app.status !== '已驳回' && app.status !== '已撤回') return;
+        if (!app.name || !app.poolType) { alert('请先补充完整的对手方名称和入池类型'); return; }
+        if (hasDuplicateCounterparty(app.name, app.id)) { alert('该对手方已存在有效入池记录或审批中的申请，请勿重复提交'); return; }
+        if (!confirm('确认提交审批？')) return;
+        var now = nowText();
+        app.status = '审批中';
+        app.currentStep = '投资经理审批';
+        app.submitTime = now;
+        app.updateTime = now;
+        createCounterpartyApproval(app, now);
+        renderCounterparties();
+        openCounterpartyDetail(app.id);
+    }
+
+    function moveCounterpartyToDraft(appId) {
+        var app = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === appId; });
+        if (!app || (app.status !== '已驳回' && app.status !== '已撤回')) return;
+        if (!confirm('确认退回草稿？退回后可修改内容并重新提交审批。')) return;
+        app.status = '草稿';
+        app.currentStep = '草稿';
+        app.updateTime = nowText();
+        renderCounterparties();
+        openCounterpartyForm(app.id);
+    }
+
+    function deleteCounterpartyDraft(appId) {
+        var app = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === appId; });
+        if (!app || app.status !== '草稿') return;
+        if (!confirm('确认删除该草稿？删除后不可恢复。')) return;
+        var index = COUNTERPARTY_APPLICATIONS.indexOf(app);
+        if (index >= 0) COUNTERPARTY_APPLICATIONS.splice(index, 1);
+        if (currentDetailId === appId) closeCounterpartyDetail();
+        renderCounterparties();
+    }
+
+    function detailItem(label, value, full) {
+        return '<div class="detail-item' + (full ? ' full' : '') + '"><div class="detail-label">' + esc(label) + '</div><div class="detail-value">' + (value == null || value === '' ? '-' : value) + '</div></div>';
+    }
+    function renderStepBar(steps) {
+        return '<div class="step-bar">' + steps.map(function(step) {
+            var cls = step.status === '已完成' ? (step.result === '驳回' ? 'rejected' : 'done') : (step.status === '当前' ? 'current' : '');
+            return '<div class="step-node ' + cls + '"><div class="step-dot"></div><div class="step-title">' + esc(step.title) + '</div>' +
+                '<div class="step-meta">' + esc(step.user || '-') + (step.time ? '<br>' + esc(step.time) : '') + '</div></div>';
+        }).join('') + '</div>';
+    }
+
+    function openCounterpartyDetail(id) {
+        currentDetailId = id;
+        var app = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === id || item.poolId === id; });
+        var cp = COUNTERPARTIES.find(function(item) { return item.id === id; });
+        var data = app || cp;
+        if (!data) return;
+        var approval = app ? getLatestCounterpartyApproval(app.id) : null;
+        var status = app ? app.status : (cp.status === '在池' ? '已入池' : cp.status);
+        var html = '<div class="detail-grid">';
+        html += detailItem('对手方名称', esc(data.name), true);
+        html += detailItem('入池类型', '<span class="type-badge">' + esc(data.poolType || '-') + '</span>');
+        html += detailItem('当前状态', '<span class="status-badge ' + getStatusClass(status) + '">' + esc(status) + '</span>');
+        html += detailItem('入池理由', esc(data.reason || '-'), true);
+        html += detailItem('附件', data.attachment ? '📄 ' + esc(data.attachment) : '-', true);
+        if (app) {
+            html += detailItem('申请编号', esc(app.id));
+            html += detailItem('发起时间', esc(app.applyTime));
+        } else {
+            html += detailItem('对手方编号', esc(cp.id));
+            html += detailItem('入池时间', esc(cp.poolTime || '-'));
+        }
+        html += '</div>';
+        if (app && app.status === '草稿') {
+            html += '<div class="detail-section-title">申请状态</div>';
+            html += '<div style="padding:10px 12px;background:var(--warning-bg);color:#92400E;border-radius:6px;font-size:var(--font-size-sm);">当前为草稿，尚未提交审批；可编辑后提交，提交时将重新校验必填项及重复申请。</div>';
+        }
+        if (approval) {
+            html += '<div class="detail-section-title">' + (app && app.status === '草稿' ? '最近一次审批记录' : '审批流程') + '</div>' + renderStepBar(approval.steps);
+            var rejected = approval.steps.find(function(step) { return step.result === '驳回'; });
+            if (rejected) html += '<div style="padding:10px 12px;background:#FEF2F2;color:var(--danger);border-radius:6px;font-size:var(--font-size-sm);">驳回原因：' + esc(rejected.reason || '-') + '</div>';
+            if (approval.status === '已终止' && approval.terminateReason) html += '<div style="padding:10px 12px;background:#F1F5F9;color:var(--text-secondary);border-radius:6px;font-size:var(--font-size-sm);">终止原因：' + esc(approval.terminateReason) + '</div>';
+            if (canApproveCounterpartyApproval(approval)) {
+                html += '<div class="detail-section-title">审批意见</div><textarea id="cpApprovalOpinion" class="opinion-input" placeholder="请输入审批意见（选填）"></textarea>';
+            } else if (approval.status === '已通过') {
+                html += '<div style="padding:10px 12px;background:var(--success-bg);color:var(--success);border-radius:6px;font-size:var(--font-size-sm);">部门经理审批已通过，对手方已正式入池。</div>';
+            }
+        }
+        document.getElementById('cpDetailBody').innerHTML = html;
+        document.getElementById('cpDetailTitle').textContent = app ? '对手方入池申请详情' : '对手方详情';
+        var footer = '<button class="btn btn-ghost" onclick="closeCounterpartyDetail()">关闭</button>';
+        if (app && canSubmit) {
+            if (app.status === '草稿') {
+                footer += '<button class="btn btn-primary" onclick="openCounterpartyForm(\'' + app.id + '\')">编辑草稿</button>';
+            } else if (app.status === '已驳回' || app.status === '已撤回') {
+                footer += '<button class="btn btn-ghost" onclick="moveCounterpartyToDraft(\'' + app.id + '\')">退回草稿</button>';
+                footer += '<button class="btn btn-primary" onclick="resubmitCounterparty(\'' + app.id + '\')">重新提交</button>';
+            }
+        }
+        if (approval && canApproveCounterpartyApproval(approval)) {
+            footer += '<button class="btn btn-danger" onclick="rejectCounterparty(\'' + approval.id + '\')">驳回</button>';
+            footer += '<button class="btn btn-primary" onclick="approveCounterparty(\'' + approval.id + '\')">通过</button>';
+        }
+        document.getElementById('cpDetailFooter').innerHTML = footer;
+        document.getElementById('counterpartyDetailModal').style.display = 'block';
+    }
+    function closeCounterpartyDetail() { document.getElementById('counterpartyDetailModal').style.display = 'none'; currentDetailId = ''; }
+
+    function approveCounterparty(approvalId) {
+        var approval = APPROVALS.find(function(a) { return a.id === approvalId; });
+        if (!approval || !canApproveCounterpartyApproval(approval)) return;
+        if (!confirm('确认通过当前审批节点？')) return;
+        var current = approval.steps.find(function(step) { return step.status === '当前'; });
+        if (!current) return;
+        current.status = '已完成';
+        current.time = nowText();
+        var opinion = document.getElementById('cpApprovalOpinion');
+        if (opinion && opinion.value.trim()) current.opinion = opinion.value.trim();
+        var next = approval.steps.find(function(step) { return step.status === '待处理'; });
+        if (next) next.status = '当前'; else approval.status = '已通过';
+        syncCounterpartyApproval(approval);
+        renderCounterparties();
+        openCounterpartyDetail(approval.object);
+        if (approval.status === '已通过') alert('部门经理审批已通过，对手方已正式入池');
+    }
+
+    function rejectCounterparty(approvalId) {
+        var reason = prompt('请输入驳回原因：');
+        if (reason === null) return;
+        if (!reason.trim()) { alert('请输入驳回原因'); return; }
+        var approval = APPROVALS.find(function(a) { return a.id === approvalId; });
+        if (!approval || !canApproveCounterpartyApproval(approval)) return;
+        var current = approval.steps.find(function(step) { return step.status === '当前'; });
+        if (current) {
+            current.status = '已完成';
+            current.result = '驳回';
+            current.reason = reason.trim();
+            current.time = nowText();
+        }
+        approval.status = '已驳回';
+        syncCounterpartyApproval(approval);
+        closeCounterpartyDetail();
+        renderCounterparties();
+    }
+
+    renderCounterparties();
+</script>
+</body>
+</html>

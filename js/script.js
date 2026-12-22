@@ -10,10 +10,10 @@ var ROLES = {
 };
 
 var PERMISSIONS = {
-    investment_manager: { viewHome:1, uploadPlan:1, submitPlan:1, createTrade:1, addProduct:0, editProduct:0, submitProduct:0, submitCounterparty:0, batchImportProduct:0, approvePlan:0, approveProduct:0, approveCounterparty:0, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'investGroup' },
-    trader: { viewHome:1, uploadPlan:0, submitPlan:0, createTrade:1, addProduct:0, editProduct:0, submitProduct:0, submitCounterparty:0, batchImportProduct:0, approvePlan:0, approveProduct:0, approveCounterparty:0, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'investGroup' },
-    risk_control: { viewHome:1, uploadPlan:0, submitPlan:0, createTrade:0, addProduct:1, editProduct:1, submitProduct:1, submitCounterparty:0, batchImportProduct:1, approvePlan:1, approveProduct:1, approveCounterparty:0, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'department' },
-    department_leader: { viewHome:1, uploadPlan:0, submitPlan:0, createTrade:0, addProduct:0, editProduct:0, submitProduct:0, submitCounterparty:0, batchImportProduct:0, approvePlan:1, approveProduct:0, approveCounterparty:0, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'department' },
+    investment_manager: { viewHome:1, uploadPlan:1, submitPlan:1, createTrade:1, addProduct:0, editProduct:0, submitProduct:0, submitCounterparty:0, batchImportProduct:0, approvePlan:0, approveProduct:0, approveCounterparty:1, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'investGroup' },
+    trader: { viewHome:1, uploadPlan:0, submitPlan:0, createTrade:1, addProduct:0, editProduct:0, submitProduct:0, submitCounterparty:1, batchImportProduct:0, approvePlan:0, approveProduct:0, approveCounterparty:0, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'investGroup' },
+    risk_control: { viewHome:1, uploadPlan:0, submitPlan:0, createTrade:0, addProduct:1, editProduct:1, submitProduct:1, submitCounterparty:0, batchImportProduct:1, approvePlan:1, approveProduct:1, approveCounterparty:1, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'department' },
+    department_leader: { viewHome:1, uploadPlan:0, submitPlan:0, createTrade:0, addProduct:0, editProduct:0, submitProduct:0, submitCounterparty:0, batchImportProduct:0, approvePlan:1, approveProduct:0, approveCounterparty:1, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'department' },
     financial_staff: { viewHome:1, uploadPlan:0, submitPlan:0, createTrade:0, addProduct:0, editProduct:0, submitProduct:0, submitCounterparty:0, batchImportProduct:0, approvePlan:0, approveProduct:0, approveCounterparty:0, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'allFinance' },
     company_leader: { viewHome:1, uploadPlan:0, submitPlan:0, createTrade:0, addProduct:0, editProduct:0, submitProduct:0, submitCounterparty:0, batchImportProduct:0, approvePlan:0, approveProduct:0, approveCounterparty:0, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:1, manageUser:0, dataScope:'all' },
     admin: { viewHome:1, uploadPlan:0, submitPlan:0, createTrade:0, addProduct:0, editProduct:0, submitProduct:0, submitCounterparty:0, batchImportProduct:0, approvePlan:0, approveProduct:0, approveCounterparty:0, approveTradeRisk:0, approveTradeFinance:0, confirmVoucher:0, pushNC:0, viewReport:0, manageUser:1, dataScope:'all' },
@@ -27,6 +27,7 @@ var MENU_CONFIG = [
         { href: 'trade_list.html', label: '交易管理' },
         { href: 'repay.html', label: '还款管理' }
     ]},
+    { href: 'counterparty.html', icon: '🤝', label: '对手方管理', roles: ['investment_manager','trader','risk_control','department_leader','company_leader','admin','demo'] },
     { href: 'approval.html', icon: '✅', label: '审批中心', roles: ['investment_manager','trader','risk_control','department_leader','financial_staff','company_leader','admin','demo'] },
     { href: 'finance.html', icon: '💰', label: '财务核算', roles: ['financial_staff','company_leader','admin','demo'], children: [
         { href: 'finance.html', label: '凭证管理' },
@@ -286,6 +287,73 @@ var COUNTERPARTIES = [
     { id: 'CP007', name: '华泰证券资产管理有限公司', shortName: '华泰资管', type: '资管公司', productCount: 0, status: '待入池', contact: '周经理', phone: '025-8338-xxxx', email: 'zhou@htsam.com', planFile: '华泰资管用资计划书.pdf', poolUser: '刘伟', poolTime: '' }
 ];
 
+var COUNTERPARTY_TYPE_OPTIONS = ['AAA', 'AA+', 'AA'];
+var COUNTERPARTY_APPLICATIONS = [
+    { id: 'CPA20261221001', name: '华鑫信托-信益嘉7号集合资金信托计划', poolType: 'AA', reason: '买入外贸信托-智琨6号集合资金信托计划第34期不超过750万份', attachment: '华鑫信托-信益嘉7号入池说明.pdf', status: '审批中', currentStep: '投资经理审批', applicant: '李华', applyTime: '2026-12-21 09:30', poolId: '', poolTime: '' },
+    { id: 'CPA20261221002', name: '中金财富证券有限公司', poolType: 'AA+', reason: '拟开展收益凭证及资管产品交易，申请纳入交易对手方池。', attachment: '', status: '草稿', currentStep: '草稿', applicant: '李华', applyTime: '2026-12-21 10:15', updateTime: '2026-12-21 10:15', poolId: '', poolTime: '' }
+];
+var legacyCounterpartyTypes = ['AAA', 'AA+', 'AA', 'AAA', 'AA+', 'AA', 'AA'];
+COUNTERPARTIES.forEach(function(cp, index) {
+    cp.poolType = cp.poolType || legacyCounterpartyTypes[index] || '-';
+    cp.reason = cp.reason || '历史已入池对手方';
+});
+
+function getCounterpartyStepRole(stepTitle) {
+    var map = { '投资经理审批': 'investment_manager', '部门风控审批': 'risk_control', '部门经理审批': 'department_leader' };
+    return map[stepTitle] || null;
+}
+
+function canApproveCounterpartyApproval(approval) {
+    if (!approval || approval.type !== '对手方入池审批' || approval.status !== '审批中') return false;
+    var step = approval.steps.find(function(s) { return s.status === '当前'; });
+    var requiredRole = step ? getCounterpartyStepRole(step.title) : null;
+    var roleKey = getCurrentRoleKey();
+    return roleKey === 'demo' || (requiredRole && roleKey === requiredRole && hasPermission('approveCounterparty'));
+}
+
+// 审批中的申请与正式对手方池分离；部门经理审批通过后才写入正式池
+function syncCounterpartyApproval(approval) {
+    if (!approval || approval.type !== '对手方入池审批') return;
+    var app = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === approval.object; });
+    if (!app) return;
+    if (approval.status === '已通过') {
+        var lastStep = approval.steps[approval.steps.length - 1] || {};
+        var time = lastStep.time || new Date().toISOString().slice(0, 16).replace('T', ' ');
+        app.status = '已入池';
+        app.currentStep = '已完成';
+        app.poolTime = time;
+        var existing = COUNTERPARTIES.find(function(cp) { return cp.name === app.name; });
+        if (existing) {
+            app.poolId = existing.id;
+            existing.status = '在池';
+            existing.poolType = app.poolType;
+            existing.reason = app.reason;
+            existing.attachment = app.attachment || '';
+            existing.poolTime = time.slice(0, 10);
+        } else {
+            var seq = COUNTERPARTIES.length + 1;
+            var poolId = 'CP' + String(seq).padStart(3, '0');
+            while (COUNTERPARTIES.some(function(cp) { return cp.id === poolId; })) {
+                seq++;
+                poolId = 'CP' + String(seq).padStart(3, '0');
+            }
+            app.poolId = poolId;
+            COUNTERPARTIES.push({
+                id: poolId, name: app.name, shortName: app.name, type: '交易对手', productCount: 0,
+                status: '在池', contact: '', phone: '', email: '', planFile: '', poolUser: lastStep.user || '系统',
+                poolTime: time.slice(0, 10), poolType: app.poolType, reason: app.reason, attachment: app.attachment || ''
+            });
+        }
+    } else if (approval.status === '审批中') {
+        var current = approval.steps.find(function(s) { return s.status === '当前'; });
+        app.status = '审批中';
+        app.currentStep = current ? current.title : '-';
+    } else {
+        app.status = approval.status;
+        app.currentStep = approval.status;
+    }
+}
+
 var PLANS = [
     { id: 'TP20260301001', name: '2026年Q1演示-在投-专户投资计划', dept: '创新金融业务总部', group: '专户投资组', trader: '李华', totalAmount: 20000000, usedAmount: 15000000, status: '已通过', creator: '张明', createTime: '2026-03-01 09:30', submitTime: '2026-03-01 09:30', file: '演示-在投-专户投资计划书.docx', products: ['P001'], productDetails: [{ id: 'P001', amount: 20000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '1年' }], remark: '场景：已通过+可发起交易' },
     { id: 'TP20260425001', name: '2026年4月信托固收投资计划', dept: 'FICC固定收益业务总部', group: '理财投资组', trader: '赵丽', totalAmount: 8000000, usedAmount: 6000000, status: '已通过', creator: '王强', createTime: '2026-04-25 11:00', submitTime: '2026-04-25 11:00', file: '信托固收投资计划书.docx', products: ['P002'], productDetails: [{ id: 'P002', amount: 8000000, direction: '申购', operationMode: '开放式', investMode: '代销', holdPeriod: '6个月' }], remark: '场景：已通过+信托产品' },
@@ -300,6 +368,14 @@ var PLANS = [
     // 演示用：全部字段已预填，列表直接点"提交审批"即可进入风控审批节点（demo账号可连续点通过走完流程）
     { id: 'TP20260911001', name: '2026年演示-预填完整投资计划', dept: '创新金融业务总部', group: 'fb账户', trader: '李华', totalAmount: 3000000, usedAmount: 0, status: '草稿', creator: '张明', createTime: '2026-09-11 09:00', submitTime: '', file: '2026年演示-预填完整投资计划书.docx', products: ['P004'], productDetails: [{ id: 'P004', amount: 3000000, direction: '申购', operationMode: '开放式', investMode: '直销', holdPeriod: '6个月' }], remark: '演示用：全部字段已预填，直接点提交审批' }
 ];
+
+// 投资方向统一维护在计划书层级；兼容历史产品行方向数据
+PLANS.forEach(function(plan) {
+    if (!plan.direction) {
+        var directions = (plan.productDetails || []).map(function(d) { return d.direction; }).filter(Boolean);
+        plan.direction = directions[0] || '申购';
+    }
+});
 
 // 兼容单产品历史计划：子档已用额度初始等于计划已用额度
 PLANS.forEach(function(plan) {
@@ -355,6 +431,8 @@ var APPROVALS = [
     { id: 'APR20260915001', type: '投资计划书审批', object: 'TP20260915001', objectName: '2026年9月ABS母子产品投资计划', applicant: '张明', applyTime: '2026-09-15 09:30', status: '已通过', steps: [{title: '投资经理提交', user: '张明', time: '2026-09-15 09:30', status: '已完成'}, {title: '风控审批', user: '刘伟', time: '2026-09-15 14:00', status: '已完成'}, {title: '部门负责人审批', user: '孙磊', time: '2026-09-15 16:30', status: '已完成'}] },
     // 演示用：结构化单产品已通过计划（对应 TP20251210001）
     { id: 'APR20251210001', type: '投资计划书审批', object: 'TP20251210001', objectName: '2025年12月单产品ABS投资计划', applicant: '张明', applyTime: '2025-12-10 09:30', status: '已通过', steps: [{title: '投资经理提交', user: '张明', time: '2025-12-10 09:30', status: '已完成'}, {title: '风控审批', user: '刘伟', time: '2025-12-10 14:00', status: '已完成'}, {title: '部门负责人审批', user: '孙磊', time: '2025-12-10 16:30', status: '已完成'}] },
+    // ===== 对手方入池审批：交易员发起 → 投资经理 → 部门风控 → 部门经理，末节点通过即入池 =====
+    { id: 'APR20261221001', type: '对手方入池审批', object: 'CPA20261221001', objectName: '华鑫信托-信益嘉7号集合资金信托计划', applicant: '李华', applyTime: '2026-12-21 09:30', status: '审批中', steps: [{title: '交易员发起', user: '李华', time: '2026-12-21 09:30', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '', status: '当前'}, {title: '部门风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}] },
     // ===== 产品入池审批（一条已通过、一条审批中） =====
     { id: 'APR20260519001', type: '产品入池审批', object: 'P003', objectName: '演示-在投-ABS', applicant: '刘伟', applyTime: '2026-05-19 09:00', status: '已通过', steps: [{title: '风控提交', user: '刘伟', time: '2026-05-19 09:00', status: '已完成'}, {title: '入池生效', user: '系统', time: '2026-05-19 09:05', status: '已完成'}] },
     { id: 'APR20260521002', type: '产品入池审批', object: 'P005', objectName: '演示-无计划-专户', applicant: '刘伟', applyTime: '2026-05-21 10:00', status: '审批中', steps: [{title: '风控提交', user: '刘伟', time: '2026-05-21 10:00', status: '已完成'}, {title: '入池生效', user: '系统', time: '', status: '当前'}] },
@@ -636,7 +714,7 @@ function getStatusClass(status) {
         '未提交': 'status-pending', '待提交': 'status-pending', '审批中': 'status-processing', '已通过': 'status-approved', '已完结': 'status-completed',
         '草稿': 'status-pending', '待审批': 'status-processing', '已驳回': 'status-rejected', '已终止': 'status-frozen',
         '待投': 'status-pending', '在投': 'status-investing', '无计划': 'status-pending', '完结': 'status-completed', '禁用': 'status-frozen', '已到期': 'status-rejected',
-        '在池': 'status-approved', '待入池': 'status-pending',
+        '在池': 'status-approved', '已入池': 'status-approved', '待入池': 'status-pending',
         '待确认': 'status-pending', '已确认': 'status-confirmed', '已推送NC': 'status-pushed',
         '已成交': 'status-approved', '待执行': 'status-processing', '执行中': 'status-processing', '已撤回': 'status-frozen',
         '买入': 'status-investing', '买入(开仓)': 'status-investing', '赎回': 'status-rejected',
