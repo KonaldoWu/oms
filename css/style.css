@@ -894,8 +894,6 @@ table tr:hover td {
 .type-plan-notice { background: #F5F3FF; color: #5B21B6; }
 .type-redeem { background: var(--warning-bg); color: #92400E; }
 
-<arg_value></tool_call>
-
 .section {
     background: var(--surface);
     border: 1px solid var(--border);

@@ -278,24 +278,32 @@ function getProductLots(productId) {
 }
 
 var COUNTERPARTIES = [
-    { id: 'CP001', name: '国泰君安证券股份有限公司', shortName: '国泰君安', type: '证券公司', productCount: 1, status: '在池', contact: '张经理', phone: '021-3867-xxxx', email: 'zhang@gtja.com', planFile: '国泰君安用资计划书.pdf', poolUser: '刘伟', poolTime: '2025-09-08 10:00' },
-    { id: 'CP002', name: '第一创业证券股份有限公司', shortName: '第一创业', type: '证券公司', productCount: 2, status: '在池', contact: '王经理', phone: '0755-2583-xxxx', email: 'wang@fcsc.com', planFile: '第一创业用资计划书.pdf', poolUser: '刘伟', poolTime: '2025-06-10 14:00' },
-    { id: 'CP003', name: '国金证券股份有限公司', shortName: '国金证券', type: '证券公司', productCount: 2, status: '在池', contact: '李经理', phone: '028-8669-xxxx', email: 'li@gjzq.com', planFile: '国金证券用资计划书.pdf', poolUser: '刘伟', poolTime: '2026-01-15 09:00' },
-    { id: 'CP004', name: '中金公司财富管理部', shortName: '中金财富', type: '证券公司', productCount: 1, status: '在池', contact: '赵经理', phone: '010-6505-xxxx', email: 'zhao@cicc.com', planFile: '中金财富用资计划书.pdf', poolUser: '刘伟', poolTime: '2025-09-10 11:00' },
-    { id: 'CP005', name: '中信证券资产管理有限公司', shortName: '中信资管', type: '资管公司', productCount: 1, status: '在池', contact: '陈经理', phone: '010-6083-xxxx', email: 'chen@citics.com', planFile: '中信资管用资计划书.pdf', poolUser: '刘伟', poolTime: '2025-09-10 11:00' },
-    { id: 'CP006', name: '中保登某发行机构', shortName: '中保登发行', type: '资管公司', productCount: 1, status: '禁用', contact: '', phone: '', email: '', planFile: '', poolUser: '刘伟', poolTime: '2025-03-10 09:00' },
-    { id: 'CP007', name: '华泰证券资产管理有限公司', shortName: '华泰资管', type: '资管公司', productCount: 0, status: '待入池', contact: '周经理', phone: '025-8338-xxxx', email: 'zhou@htsam.com', planFile: '华泰资管用资计划书.pdf', poolUser: '刘伟', poolTime: '' }
+    { id: 'CP001', name: '国泰君安证券股份有限公司', shortName: '国泰君安', type: '证券公司', productCount: 1, status: '在池', poolType: 'AAA', reason: '历史已入池对手方', attachment: '', contact: '张经理', phone: '021-3867-xxxx', email: 'zhang@gtja.com', planFile: '国泰君安用资计划书.pdf', poolUser: '刘伟', poolTime: '2025-09-08 10:00', changeStatus: '', activeChangeId: '', changeHistory: [{ time: '2026-12-20 15:20', user: '李华', approver: '孙磊', result: '通过', beforePoolType: 'AA+', afterPoolType: 'AAA', remark: '评级上调' }] },
+    { id: 'CP002', name: '第一创业证券股份有限公司', shortName: '第一创业', type: '证券公司', productCount: 2, status: '在池', poolType: 'AA+', reason: '历史已入池对手方', attachment: '', contact: '王经理', phone: '0755-2583-xxxx', email: 'wang@fcsc.com', planFile: '第一创业用资计划书.pdf', poolUser: '刘伟', poolTime: '2025-06-10 14:00', changeStatus: '变更审批中', activeChangeId: 'APR20261222004', changeHistory: [] },
+    { id: 'CP003', name: '国金证券股份有限公司', shortName: '国金证券', type: '证券公司', productCount: 2, status: '在池', poolType: 'AA', reason: '历史已入池对手方', attachment: '', contact: '李经理', phone: '028-8669-xxxx', email: 'li@gjzq.com', planFile: '国金证券用资计划书.pdf', poolUser: '刘伟', poolTime: '2026-01-15 09:00', changeStatus: '', activeChangeId: '', changeHistory: [] },
+    { id: 'CP004', name: '中金公司财富管理部', shortName: '中金财富', type: '证券公司', productCount: 1, status: '在池', poolType: 'AAA', reason: '历史已入池对手方', attachment: '', contact: '赵经理', phone: '010-6505-xxxx', email: 'zhao@cicc.com', planFile: '中金财富用资计划书.pdf', poolUser: '刘伟', poolTime: '2025-09-10 11:00', changeStatus: '', activeChangeId: '', changeHistory: [] },
+    { id: 'CP005', name: '中信证券资产管理有限公司', shortName: '中信资管', type: '资管公司', productCount: 1, status: '在池', poolType: 'AA+', reason: '历史已入池对手方', attachment: '', contact: '陈经理', phone: '010-6083-xxxx', email: 'chen@citics.com', planFile: '中信资管用资计划书.pdf', poolUser: '刘伟', poolTime: '2025-09-10 11:00', changeStatus: '', activeChangeId: '', changeHistory: [] },
+    { id: 'CP007', name: '华泰证券资产管理有限公司', shortName: '华泰资管', type: '资管公司', productCount: 0, status: '在池', poolType: 'AA', reason: '历史已入池对手方', attachment: '', contact: '周经理', phone: '025-8338-xxxx', email: 'zhou@htsam.com', planFile: '华泰资管用资计划书.pdf', poolUser: '刘伟', poolTime: '2025-03-10 09:00', changeStatus: '', activeChangeId: '', changeHistory: [] }
 ];
 
 var COUNTERPARTY_TYPE_OPTIONS = ['AAA', 'AA+', 'AA'];
 var COUNTERPARTY_APPLICATIONS = [
-    { id: 'CPA20261221001', name: '华鑫信托-信益嘉7号集合资金信托计划', poolType: 'AA', reason: '买入外贸信托-智琨6号集合资金信托计划第34期不超过750万份', attachment: '华鑫信托-信益嘉7号入池说明.pdf', status: '审批中', currentStep: '投资经理审批', applicant: '李华', applyTime: '2026-12-21 09:30', poolId: '', poolTime: '' },
-    { id: 'CPA20261221002', name: '中金财富证券有限公司', poolType: 'AA+', reason: '拟开展收益凭证及资管产品交易，申请纳入交易对手方池。', attachment: '', status: '草稿', currentStep: '草稿', applicant: '李华', applyTime: '2026-12-21 10:15', updateTime: '2026-12-21 10:15', poolId: '', poolTime: '' }
+    { id: 'CPA20261221001', name: '华鑫信托-信益嘉7号集合资金信托计划', poolType: 'AA', reason: '买入外贸信托-智琨6号集合资金信托计划第34期不超过750万份', attachment: '华鑫信托-信益嘉7号入池说明.pdf', status: '审批中', currentStep: '投资经理审批', applicant: '李华', applyTime: '2026-12-21 09:30', updateTime: '2026-12-21 09:30', round: 1, submittedOnce: true, poolId: '', poolTime: '' },
+    { id: 'CPA20261221002', name: '中金财富证券有限公司', poolType: 'AA+', reason: '拟开展收益凭证及资管产品交易，申请纳入交易对手方池。', attachment: '', status: '草稿', currentStep: '草稿', applicant: '李华', applyTime: '2026-12-21 10:15', updateTime: '2026-12-21 10:15', round: 1, submittedOnce: false, poolId: '', poolTime: '' },
+    { id: 'CPA20261220001', name: '申万宏源证券有限公司', poolType: 'AA+', reason: '拟开展收益凭证交易，申请纳入交易对手方池。', attachment: '申万宏源入池申请材料.pdf', status: '已驳回', currentStep: '已驳回', applicant: '李华', applyTime: '2026-12-20 09:10', updateTime: '2026-12-20 10:20', round: 2, submittedOnce: true, poolId: '', poolTime: '' },
+    { id: 'CPA20261219001', name: '平安信托有限责任公司', poolType: 'AA', reason: '拟开展信托计划投资，申请纳入交易对手方池。', attachment: '', status: '已撤回', currentStep: '已撤回', applicant: '李华', applyTime: '2026-12-19 14:00', updateTime: '2026-12-19 15:10', round: 1, submittedOnce: true, poolId: '', poolTime: '' }
 ];
-var legacyCounterpartyTypes = ['AAA', 'AA+', 'AA', 'AAA', 'AA+', 'AA', 'AA'];
-COUNTERPARTIES.forEach(function(cp, index) {
-    cp.poolType = cp.poolType || legacyCounterpartyTypes[index] || '-';
+
+COUNTERPARTIES.forEach(function(cp) {
+    cp.poolType = cp.poolType || 'AA';
     cp.reason = cp.reason || '历史已入池对手方';
+    cp.attachment = cp.attachment || '';
+    cp.changeStatus = cp.changeStatus || '';
+    cp.changeHistory = cp.changeHistory || [];
+});
+COUNTERPARTY_APPLICATIONS.forEach(function(app) {
+    app.round = app.round || 1;
+    app.submittedOnce = !!app.submittedOnce || app.status !== '草稿';
 });
 
 function getCounterpartyStepRole(stepTitle) {
@@ -311,14 +319,113 @@ function canApproveCounterpartyApproval(approval) {
     return roleKey === 'demo' || (requiredRole && roleKey === requiredRole && hasPermission('approveCounterparty'));
 }
 
+function getCounterpartyDisplayId(app) {
+    return app ? app.id + (app.round > 1 ? '-R' + app.round : '') : '-';
+}
+
+function getCounterpartyChangeApproval(cpId) {
+    for (var i = APPROVALS.length - 1; i >= 0; i--) {
+        var item = APPROVALS[i];
+        if (item.type === '对手方入池审批' && item.applyType === '信息变更' && item.object === cpId) return item;
+    }
+    return null;
+}
+
+function getLatestCounterpartyApproval(appId) {
+    for (var i = APPROVALS.length - 1; i >= 0; i--) {
+        var item = APPROVALS[i];
+        if (item.type === '对手方入池审批' && item.object === appId) return item;
+    }
+    return null;
+}
+
+function saveCounterpartyState() {
+    try {
+        sessionStorage.setItem('oms_cp_v2_pool', JSON.stringify(COUNTERPARTIES));
+        sessionStorage.setItem('oms_cp_v2_apps', JSON.stringify(COUNTERPARTY_APPLICATIONS));
+        sessionStorage.setItem('oms_cp_v2_types', JSON.stringify(COUNTERPARTY_TYPE_OPTIONS));
+        sessionStorage.setItem('oms_cp_v2_approvals', JSON.stringify(APPROVALS.filter(function(a) { return a.type === '对手方入池审批'; })));
+    } catch (e) {}
+}
+
+function loadCounterpartyState() {
+    try {
+        var pool = JSON.parse(sessionStorage.getItem('oms_cp_v2_pool') || 'null');
+        var apps = JSON.parse(sessionStorage.getItem('oms_cp_v2_apps') || 'null');
+        var types = JSON.parse(sessionStorage.getItem('oms_cp_v2_types') || 'null');
+        var cpApprovals = JSON.parse(sessionStorage.getItem('oms_cp_v2_approvals') || 'null');
+        if (pool) {
+            COUNTERPARTIES.length = 0;
+            pool.forEach(function(item) { COUNTERPARTIES.push(item); });
+        }
+        if (apps) {
+            COUNTERPARTY_APPLICATIONS.length = 0;
+            apps.forEach(function(item) { COUNTERPARTY_APPLICATIONS.push(item); });
+        }
+        if (types && types.length) COUNTERPARTY_TYPE_OPTIONS = types;
+        if (cpApprovals) {
+            for (var i = APPROVALS.length - 1; i >= 0; i--) {
+                if (APPROVALS[i].type === '对手方入池审批') APPROVALS.splice(i, 1);
+            }
+            cpApprovals.forEach(function(item) { APPROVALS.push(item); });
+        }
+    } catch (e) {}
+}
+
+function cpNowText() {
+    var d = new Date();
+    function pad(n) { return String(n).padStart(2, '0'); }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
 // 审批中的申请与正式对手方池分离；部门经理审批通过后才写入正式池
 function syncCounterpartyApproval(approval) {
     if (!approval || approval.type !== '对手方入池审批') return;
+    if (approval.applyType === '信息变更') {
+        var cp = COUNTERPARTIES.find(function(item) { return item.id === approval.object; });
+        if (!cp) return;
+        if (approval.status === '审批中') {
+            cp.changeStatus = '变更审批中';
+            cp.activeChangeId = approval.id;
+            return;
+        }
+        var before = approval.before || {};
+        var after = approval.pendingChange || {};
+        var lastStep = approval.steps[approval.steps.length - 1] || {};
+        var completedStep = null;
+        approval.steps.forEach(function(step) {
+            if (step.status === '已完成' && step.time) completedStep = step;
+        });
+        var rejectStep = null;
+        approval.steps.forEach(function(step) {
+            if (step.result === '驳回') rejectStep = step;
+        });
+        if (approval.status === '已通过') {
+            cp.poolType = after.poolType || cp.poolType;
+            cp.reason = after.reason || cp.reason;
+            cp.attachment = after.attachment || '';
+        }
+        cp.changeStatus = '';
+        cp.activeChangeId = '';
+        cp.changeHistory = cp.changeHistory || [];
+        cp.changeHistory.unshift({
+            time: (completedStep && completedStep.time) || cpNowText(),
+            user: approval.applicant || '-',
+            approver: (completedStep && completedStep.user) || lastStep.user || '-',
+            result: approval.status === '已通过' ? '通过' : (approval.status === '已驳回' ? '驳回' : approval.status),
+            beforePoolType: before.poolType || cp.poolType,
+            afterPoolType: approval.status === '已通过' ? (after.poolType || cp.poolType) : (before.poolType || cp.poolType),
+            remark: approval.terminateReason || (rejectStep && rejectStep.reason) || ''
+        });
+        saveCounterpartyState();
+        return;
+    }
+
     var app = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === approval.object; });
     if (!app) return;
     if (approval.status === '已通过') {
         var lastStep = approval.steps[approval.steps.length - 1] || {};
-        var time = lastStep.time || new Date().toISOString().slice(0, 16).replace('T', ' ');
+        var time = lastStep.time || cpNowText();
         app.status = '已入池';
         app.currentStep = '已完成';
         app.poolTime = time;
@@ -329,7 +436,7 @@ function syncCounterpartyApproval(approval) {
             existing.poolType = app.poolType;
             existing.reason = app.reason;
             existing.attachment = app.attachment || '';
-            existing.poolTime = time.slice(0, 10);
+            existing.poolTime = time;
         } else {
             var seq = COUNTERPARTIES.length + 1;
             var poolId = 'CP' + String(seq).padStart(3, '0');
@@ -341,7 +448,8 @@ function syncCounterpartyApproval(approval) {
             COUNTERPARTIES.push({
                 id: poolId, name: app.name, shortName: app.name, type: '交易对手', productCount: 0,
                 status: '在池', contact: '', phone: '', email: '', planFile: '', poolUser: lastStep.user || '系统',
-                poolTime: time.slice(0, 10), poolType: app.poolType, reason: app.reason, attachment: app.attachment || ''
+                poolTime: time, poolType: app.poolType, reason: app.reason, attachment: app.attachment || '',
+                changeStatus: '', activeChangeId: '', changeHistory: []
             });
         }
     } else if (approval.status === '审批中') {
@@ -352,6 +460,8 @@ function syncCounterpartyApproval(approval) {
         app.status = approval.status;
         app.currentStep = approval.status;
     }
+    app.updateTime = cpNowText();
+    saveCounterpartyState();
 }
 
 var PLANS = [
@@ -432,7 +542,10 @@ var APPROVALS = [
     // 演示用：结构化单产品已通过计划（对应 TP20251210001）
     { id: 'APR20251210001', type: '投资计划书审批', object: 'TP20251210001', objectName: '2025年12月单产品ABS投资计划', applicant: '张明', applyTime: '2025-12-10 09:30', status: '已通过', steps: [{title: '投资经理提交', user: '张明', time: '2025-12-10 09:30', status: '已完成'}, {title: '风控审批', user: '刘伟', time: '2025-12-10 14:00', status: '已完成'}, {title: '部门负责人审批', user: '孙磊', time: '2025-12-10 16:30', status: '已完成'}] },
     // ===== 对手方入池审批：交易员发起 → 投资经理 → 部门风控 → 部门经理，末节点通过即入池 =====
-    { id: 'APR20261221001', type: '对手方入池审批', object: 'CPA20261221001', objectName: '华鑫信托-信益嘉7号集合资金信托计划', applicant: '李华', applyTime: '2026-12-21 09:30', status: '审批中', steps: [{title: '交易员发起', user: '李华', time: '2026-12-21 09:30', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '', status: '当前'}, {title: '部门风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}] },
+    { id: 'APR20261221001', type: '对手方入池审批', applyType: '首次入池', object: 'CPA20261221001', objectName: '华鑫信托-信益嘉7号集合资金信托计划', applicant: '李华', applyTime: '2026-12-21 09:30', status: '审批中', steps: [{title: '交易员发起', user: '李华', time: '2026-12-21 09:30', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '', status: '当前'}, {title: '部门风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}] },
+    { id: 'APR20261220001-R2', type: '对手方入池审批', applyType: '首次入池', object: 'CPA20261220001', objectDisplay: 'CPA20261220001-R2', objectName: '申万宏源证券有限公司', applicant: '李华', applyTime: '2026-12-20 09:10', status: '已驳回', steps: [{title: '交易员发起', user: '李华', time: '2026-12-20 09:10', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '2026-12-20 09:35', status: '已完成'}, {title: '部门风控审批', user: '刘伟', time: '2026-12-20 10:20', status: '已完成', result: '驳回', reason: '评级材料不完整，请补充最新评级报告'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}] },
+    { id: 'APR20261219001', type: '对手方入池审批', applyType: '首次入池', object: 'CPA20261219001', objectName: '平安信托有限责任公司', applicant: '李华', applyTime: '2026-12-19 14:00', status: '已撤回', steps: [{title: '交易员发起', user: '李华', time: '2026-12-19 14:00', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '', status: '待处理'}, {title: '部门风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}] },
+    { id: 'APR20261222004', type: '对手方入池审批', applyType: '信息变更', object: 'CP002', objectName: '第一创业证券股份有限公司（信息变更）', applicant: '李华', applyTime: '2026-12-22 10:00', status: '审批中', before: {poolType: 'AA+', reason: '历史已入池对手方', attachment: ''}, pendingChange: {poolType: 'AAA', reason: '拟新增收益互换业务，申请提升入池评级', attachment: '第一创业评级上调说明.pdf'}, steps: [{title: '交易员发起', user: '李华', time: '2026-12-22 10:00', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '', status: '当前'}, {title: '部门风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}] },
     // ===== 产品入池审批（一条已通过、一条审批中） =====
     { id: 'APR20260519001', type: '产品入池审批', object: 'P003', objectName: '演示-在投-ABS', applicant: '刘伟', applyTime: '2026-05-19 09:00', status: '已通过', steps: [{title: '风控提交', user: '刘伟', time: '2026-05-19 09:00', status: '已完成'}, {title: '入池生效', user: '系统', time: '2026-05-19 09:05', status: '已完成'}] },
     { id: 'APR20260521002', type: '产品入池审批', object: 'P005', objectName: '演示-无计划-专户', applicant: '刘伟', applyTime: '2026-05-21 10:00', status: '审批中', steps: [{title: '风控提交', user: '刘伟', time: '2026-05-21 10:00', status: '已完成'}, {title: '入池生效', user: '系统', time: '', status: '当前'}] },
@@ -462,6 +575,8 @@ var APPROVALS = [
     // 演示用：结构化母子产品赎回审批中（当前节点：投资经理审批）
     { id: 'APR20260916001', type: '交易审批', object: 'TRX20260916001', objectName: '演示-景明普惠金融2号资产支持计划 / 优先A级 / ABS20260519001-赎回', applicant: '李华', applyTime: '2026-09-16 10:00', status: '审批中', steps: [{title: '交易员发起', user: '李华', time: '2026-09-16 10:00', status: '已完成'}, {title: '投资经理审批', user: '张明', time: '', status: '当前'}, {title: '风控审批', user: '刘伟', time: '', status: '待处理'}, {title: '部门经理审批', user: '孙磊', time: '', status: '待处理'}, {title: '交易执行中-财务对账确认', user: '赵静', time: '', status: '待处理'}, {title: '交易员补充信息', user: '李华', time: '', status: '待处理'}, {title: '流程结束', user: '系统', time: '', status: '待处理'}] }
 ];
+
+loadCounterpartyState();
 
 // ===== 待还款资金池（交易/兑付流程完结时自动生成；还款流程独立，由交易员勾选合并发起） =====
 // sourceType: 申购差额 / 赎回回款 / 兑息兑付；status: 待还款 / 还款中 / 已还款
@@ -714,7 +829,7 @@ function getStatusClass(status) {
         '未提交': 'status-pending', '待提交': 'status-pending', '审批中': 'status-processing', '已通过': 'status-approved', '已完结': 'status-completed',
         '草稿': 'status-pending', '待审批': 'status-processing', '已驳回': 'status-rejected', '已终止': 'status-frozen',
         '待投': 'status-pending', '在投': 'status-investing', '无计划': 'status-pending', '完结': 'status-completed', '禁用': 'status-frozen', '已到期': 'status-rejected',
-        '在池': 'status-approved', '已入池': 'status-approved', '待入池': 'status-pending',
+        '在池': 'status-approved', '已入池': 'status-approved', '变更审批中': 'status-processing',
         '待确认': 'status-pending', '已确认': 'status-confirmed', '已推送NC': 'status-pushed',
         '已成交': 'status-approved', '待执行': 'status-processing', '执行中': 'status-processing', '已撤回': 'status-frozen',
         '买入': 'status-investing', '买入(开仓)': 'status-investing', '赎回': 'status-rejected',

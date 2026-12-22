@@ -157,7 +157,11 @@ function _adRenderApprovalDetail(a) {
     document.getElementById('adDetailModalTitle').textContent = cfg.icon + ' ' + (cfg.label || a.type) + ' - ' + a.id;
 
     var linkPage = AD_OBJECT_LINK_MAP[a.type] || '#';
-    var objectLink = '<span class="detail-object-link" onclick="window.open(\'' + linkPage + '\', \'_blank\')">' + a.object + ' ' + a.objectName + ' ↗</span>';
+    if (a.type === '对手方入池审批') linkPage = 'counterparty_detail.html?id=' + encodeURIComponent(a.object);
+    var linkAction = a.type === '对手方入池审批'
+        ? 'window.location.href=\'' + linkPage + '\''
+        : 'window.open(\'' + linkPage + '\', \'_blank\')';
+    var objectLink = '<span class="detail-object-link" onclick="' + linkAction + '">' + a.object + ' ' + a.objectName + ' ↗</span>';
 
     var body = '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">';
     body += '<div class="detail-info-item"><div class="info-label">审批编号</div><div class="info-value">' + a.id + '</div></div>';
@@ -201,15 +205,34 @@ function _adRenderApprovalDetail(a) {
             body += '</div>';
         }
     } else if (a.type === '对手方入池审批') {
-        var counterparty = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === a.object; });
-        if (counterparty) {
-            body += '<div class="detail-section-title">对手方入池申请</div>';
+        if (a.applyType === '信息变更') {
+            var changeCp = COUNTERPARTIES.find(function(item) { return item.id === a.object; });
+            var beforeChange = a.before || {};
+            var afterChange = a.pendingChange || {};
+            body += '<div class="detail-section-title">对手方信息变更申请</div>';
             body += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">';
-            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">对手方名称</div><div class="info-value">' + counterparty.name + '</div></div>';
-            body += '<div class="detail-info-item"><div class="info-label">入池类型</div><div class="info-value">' + counterparty.poolType + '</div></div>';
-            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">入池理由</div><div class="info-value">' + (counterparty.reason || '-') + '</div></div>';
-            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">附件</div><div class="info-value">' + (counterparty.attachment ? '📄 ' + counterparty.attachment : '-') + '</div></div>';
+            body += '<div class="detail-info-item"><div class="info-label">申请类型</div><div class="info-value">信息变更</div></div>';
+            body += '<div class="detail-info-item"><div class="info-label">对手方编号</div><div class="info-value">' + a.object + '</div></div>';
+            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">对手方名称</div><div class="info-value">' + (changeCp ? changeCp.name : a.objectName) + '</div></div>';
+            body += '<div class="detail-info-item"><div class="info-label">变更前入池类型</div><div class="info-value">' + (beforeChange.poolType || '-') + '</div></div>';
+            body += '<div class="detail-info-item"><div class="info-label">变更后入池类型</div><div class="info-value">' + (afterChange.poolType || '-') + '</div></div>';
+            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">变更前入池理由</div><div class="info-value">' + (beforeChange.reason || '-') + '</div></div>';
+            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">变更后入池理由</div><div class="info-value">' + (afterChange.reason || '-') + '</div></div>';
+            body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">变更后附件</div><div class="info-value">' + (afterChange.attachment ? '📄 ' + afterChange.attachment : '-') + '</div></div>';
             body += '</div>';
+        } else {
+            var counterparty = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === a.object; });
+            if (counterparty) {
+                body += '<div class="detail-section-title">对手方入池申请</div>';
+                body += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">';
+                body += '<div class="detail-info-item"><div class="info-label">申请类型</div><div class="info-value">首次入池</div></div>';
+                body += '<div class="detail-info-item"><div class="info-label">申请编号</div><div class="info-value">' + getCounterpartyDisplayId(counterparty) + '</div></div>';
+                body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">对手方名称</div><div class="info-value">' + counterparty.name + '</div></div>';
+                body += '<div class="detail-info-item"><div class="info-label">入池类型</div><div class="info-value">' + counterparty.poolType + '</div></div>';
+                body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">入池理由</div><div class="info-value">' + (counterparty.reason || '-') + '</div></div>';
+                body += '<div class="detail-info-item" style="grid-column:1/3;"><div class="info-label">附件</div><div class="info-value">' + (counterparty.attachment ? '📄 ' + counterparty.attachment : '-') + '</div></div>';
+                body += '</div>';
+            }
         }
     } else if (a.type === '交易审批') {
         var trade = TRADES.find(function(t) { return t.id === a.object; });
@@ -261,7 +284,9 @@ function _adRenderApprovalDetail(a) {
         }
         if (isInitiator) {
             footerHtml += '<button class="btn btn-withdraw" onclick="withdrawAdApproval(\'' + a.id + '\')">撤回</button>';
-            footerHtml += '<button class="btn btn-ghost" onclick="closeAdDetailModal();openAdTerminateModal(\'' + a.id + '\')">终止</button>';
+            if (a.type !== '对手方入池审批') {
+                footerHtml += '<button class="btn btn-ghost" onclick="closeAdDetailModal();openAdTerminateModal(\'' + a.id + '\')">终止</button>';
+            }
         }
         footer.innerHTML = footerHtml;
     } else {

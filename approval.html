@@ -639,7 +639,9 @@
                     }
                     if (isInitiator && a.type !== '兑息兑付确认') {
                         btns += ' <button class="btn btn-withdraw btn-sm" onclick="withdrawApproval(\'' + a.id + '\')">撤回</button>';
-                        btns += ' <button class="btn btn-ghost btn-sm" onclick="openTerminateModal(\'' + a.id + '\')">终止</button>';
+                        if (a.type !== '对手方入池审批') {
+                            btns += ' <button class="btn btn-ghost btn-sm" onclick="openTerminateModal(\'' + a.id + '\')">终止</button>';
+                        }
                     }
                 }
                 return '<div class="approval-card' + (_batchSelected[a.id] ? ' batch-selected' : '') + '">'
@@ -651,7 +653,7 @@
                     + '<span class="status-badge ' + getStatusClass(a.status) + '">' + a.status + '</span>'
                     + '</div>'
                     + '<div class="card-object">' + a.objectName + '</div>'
-                    + '<div class="card-object-ref">编号: ' + a.object + '</div>'
+                    + '<div class="card-object-ref">编号: ' + (a.objectDisplay || a.object) + '</div>'
                     + '<div class="card-meta">'
                     + '<span>👤 ' + a.applicant + '</span>'
                     + '<span>🕐 ' + a.applyTime + '</span>'
@@ -1067,10 +1069,29 @@
         }
 
         function renderCounterpartyApplyInfo(a) {
+            if (a.applyType === '信息变更') {
+                var changeCp = COUNTERPARTIES.find(function(item) { return item.id === a.object; });
+                var beforeChange = a.before || {};
+                var afterChange = a.pendingChange || {};
+                var changeHtml = '<div class="detail-section-title">对手方信息变更申请</div>';
+                changeHtml += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
+                changeHtml += _infoItem('申请类型', '信息变更');
+                changeHtml += _infoItem('对手方编号', a.object);
+                changeHtml += _infoItem('对手方名称', changeCp ? changeCp.name : a.objectName, true);
+                changeHtml += _infoItem('变更前入池类型', beforeChange.poolType || '-');
+                changeHtml += _infoItem('变更后入池类型', afterChange.poolType || '-');
+                changeHtml += _infoItem('变更前入池理由', beforeChange.reason || '-', true);
+                changeHtml += _infoItem('变更后入池理由', afterChange.reason || '-', true);
+                changeHtml += _infoItem('变更后附件', afterChange.attachment ? '📄 ' + afterChange.attachment : '-', true);
+                changeHtml += '</div>';
+                return changeHtml;
+            }
             var app = COUNTERPARTY_APPLICATIONS.find(function(item) { return item.id === a.object; });
             if (!app) return '';
             var html = '<div class="detail-section-title">对手方入池申请</div>';
             html += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
+            html += _infoItem('申请类型', '首次入池');
+            html += _infoItem('申请编号', getCounterpartyDisplayId(app));
             html += _infoItem('对手方名称', app.name, true);
             html += _infoItem('入池类型', app.poolType);
             html += _infoItem('入池理由', app.reason, true);
@@ -1099,7 +1120,11 @@
             // ===== 申请信息 =====
             var body = '<div class="detail-section-title">申请信息</div>';
             var linkPage = OBJECT_LINK_MAP[a.type] || '#';
-            var objectLink = '<span class="detail-object-link" onclick="window.open(\'' + linkPage + '\', \'_blank\')">' + a.object + ' ' + a.objectName + ' ↗</span>';
+            if (a.type === '对手方入池审批') linkPage = 'counterparty_detail.html?id=' + encodeURIComponent(a.object);
+            var linkAction = a.type === '对手方入池审批'
+                ? 'window.location.href=\'' + linkPage + '\''
+                : 'window.open(\'' + linkPage + '\', \'_blank\')';
+            var objectLink = '<span class="detail-object-link" onclick="' + linkAction + '">' + a.object + ' ' + a.objectName + ' ↗</span>';
             body += '<div class="detail-info-grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px;">';
             body += _infoItem('审批编号', a.id);
             body += _infoItem('审批类型', a.type);
@@ -1170,7 +1195,9 @@
                 }
                 if (isInitiator) {
                     footerHtml += '<button class="btn btn-withdraw" onclick="withdrawApproval(\'' + a.id + '\')">撤回</button>';
-                    footerHtml += '<button class="btn btn-ghost" onclick="closeDetailModal();openTerminateModal(\'' + a.id + '\')">终止</button>';
+                    if (a.type !== '对手方入池审批') {
+                        footerHtml += '<button class="btn btn-ghost" onclick="closeDetailModal();openTerminateModal(\'' + a.id + '\')">终止</button>';
+                    }
                 }
                 footer.innerHTML = footerHtml;
             } else {
